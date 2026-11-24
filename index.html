@@ -2022,7 +2022,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.11.21.68';
+    const APP_RELEASE_VERSION = '2026.11.24.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -5391,8 +5391,12 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       // Group Admins only download their assigned DSO records.
       if (isGroupAdmin(currentUser)) {
         const assigned = SUB_ADMIN_GROUPS[currentUser] || new Set();
-        const dateValue = document.getElementById('filterDate')?.value || getLocalDateString();
-        const ref = database.ref('collections').orderByChild('date').equalTo(dateValue);
+        const dateValue = document.getElementById('filterDate')?.value || '';
+        let ref = database.ref('collections').orderByChild('date');
+        if(dateValue)ref=ref.equalTo(dateValue);
+        else if(groupReportMonth)ref=ref.startAt(groupReportMonth+'-01').endAt(groupReportMonth+'-31');
+        globalAllData={};
+        applyAdminFilters(true);
         attachRealtimeValueListener(ref, snapshot => {
           const raw = snapshot.val() || {};
           const scoped = {};
@@ -5423,33 +5427,54 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(state.hasMore&&!state.error){const more=document.createElement('button');more.type='button';more.textContent=state.loading?'লোড হচ্ছে…':'আরও '+ADMIN_REPORT_BATCH+'টি দেখুন';more.disabled=state.loading;more.onclick=loadMoreAdminReports;bar.append(more);}
       if(state.error){const note=document.createElement('span');note.setAttribute('role','status');note.textContent=state.error;bar.append(note);const retry=document.createElement('button');retry.type='button';retry.textContent='আবার চেষ্টা করুন';retry.onclick=state.retry;bar.append(retry);}
     }
-    function loadMoreAdminReports(){const state=adminReportPages;if(!state||state.cancelled||state.loading||!state.hasMore||!state.cursor)return;state.addPage(state.cursor);}
+    function loadMoreAdminReports(){const state=adminReportPages;if(!state||state.cancelled||state.loading||!state.hasMore)return;state.addPage(state.limit+ADMIN_REPORT_BATCH);}
     function loadMasterAdminData(mode='date',selectedDate='',force=false){
       if(currentUser!=='admin')return;const date=selectedDate||getLocalDateString(),bounds=mode==='month'?getCurrentMonthBounds():null,scope=mode==='date'?'date:'+date:bounds?'month:'+bounds.start+':'+bounds.end:'all';
       if(!force&&masterAdminRealtimeRef?.scope===scope){masterAdminDataMode=mode;if(!masterAdminDataLoading)applyAdminFilters(true);paintAdminReportPaging();return;}
       try{masterAdminRealtimeRef?.ref.off('value',masterAdminRealtimeRef.handler);}catch(_){}
       const token=++masterAdminDataToken;masterAdminDataMode=mode;masterAdminDataLoading=true;globalAllData={};
-      const state={token,scope,pages:[],listeners:[],cancelled:false,loading:false,hasMore:false,cursor:null,error:''};adminReportPages=state;
+      const state={token,scope,active:null,pending:null,limit:ADMIN_REPORT_BATCH,cancelled:false,loading:false,hasMore:false,error:''};adminReportPages=state;
       const valid=()=>!state.cancelled&&token===masterAdminDataToken&&currentUser==='admin';
       const startedAt=performance.now();let firstPageShown=false;
-      const emit=()=>{if(!valid())return;const incoming=Object.assign({},...state.pages.slice().reverse().map(x=>x||{}));pendingOptimisticDeletes.forEach(key=>delete incoming[key]);globalAllData=incoming;realtimeInitialDataReady=true;masterAdminDataLoading=false;
-        const firstPageReady=!firstPageShown&&state.pages[0]!=null;
+      const emit=values=>{if(!valid())return;const incoming={...values};pendingOptimisticDeletes.forEach(key=>delete incoming[key]);globalAllData=incoming;realtimeInitialDataReady=true;masterAdminDataLoading=false;
+        const firstPageReady=!firstPageShown;
         scheduleDataUiUpdate(firstPageReady);paintAdminReportPaging();
         if(firstPageReady){firstPageShown=true;measurePortalDuration('Hisab360 report · first data processed',startedAt);}
       };
-      const cancel=()=>{state.cancelled=true;for(const [q,h]of state.listeners)q.off('value',h);state.listeners=[];state.pages=[];if(adminReportPages===state){adminReportPages=null;document.getElementById('adminReportPaging')?.remove();}};
+      const detach=entry=>{if(entry)entry.query.off('value',entry.handler);};
+      const cancel=()=>{state.cancelled=true;detach(state.active);detach(state.pending);if(adminReportPages===state){adminReportPages=null;document.getElementById('adminReportPaging')?.remove();}};
       masterAdminRealtimeRef={scope,ref:{off:cancel},handler:null};
-      state.addPage=cursor=>{if(!valid()||state.loading)return;state.loading=true;state.error='';state.retry=()=>state.addPage(cursor);paintAdminReportPaging();const index=state.pages.length;state.pages.push(null);let query=database.ref('collections').orderByChild('date');
-        if(mode==='date')query=cursor?query.startAt(date).endAt(cursor.date,cursor.key):query.equalTo(date);else{if(bounds)query=query.startAt(bounds.start);if(cursor)query=query.endAt(cursor.date,cursor.key);else if(bounds)query=query.endAt(bounds.end);}
-        query=query.limitToLast(ADMIN_REPORT_BATCH+(cursor?1:0));
-        const handler=snap=>{if(!valid())return;const values=snap.val()||{},meta=snap.ledgerPage;
-          // Keep overlap in both live pages: newly added accounts must not create a gap at the boundary.
-          state.pages[index]=values;if(index===state.pages.length-1){const count=meta?.count??snap.numChildren();state.hasMore=count>=ADMIN_REPORT_BATCH+(cursor?1:0);state.cursor=meta?.oldest||Object.values(values).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.userId).localeCompare(String(b.userId))).map(x=>({date:x.date,key:x.date+'_'+x.userId}))[0]||null;if(!state.cursor||(cursor&&state.cursor.key===cursor.key))state.hasMore=false;state.loading=false;}emit();};
-        const failed=error=>{if(!valid())return;state.loading=false;masterAdminDataLoading=false;state.error='এই অংশের ডাটা লোড হয়নি। আবার চেষ্টা করুন।';if(state.pages[index]===null){state.pages.splice(index,1);query.off('value',handler);}emit();};
-        state.listeners.push([query,handler]);query.on('value',handler,failed);
+      state.addPage=limit=>{
+        if(!valid()||state.loading)return;
+        state.loading=true;state.error='';state.retry=()=>state.addPage(limit);paintAdminReportPaging();
+        let query=database.ref('collections').orderByChild('date');
+        if(mode==='date')query=query.equalTo(date);
+        else if(bounds)query=query.startAt(bounds.start).endAt(bounds.end);
+        query=query.limitToLast(limit+1);
+        const entry={query,handler:snap=>{
+          if(!valid()||(state.pending!==entry&&state.active!==entry))return;
+          if(state.pending===entry){
+            detach(state.active);state.active=entry;state.pending=null;
+            state.limit=limit;state.loading=false;
+          }
+          state.hasMore=(snap.ledgerPage?.count??snap.numChildren())>limit;
+          emit(snap.val()||{});
+        }};
+        state.pending=entry;
+        query.on('value',entry.handler,()=>{
+          if(!valid()||(state.pending!==entry&&state.active!==entry))return;
+          const wasPending=state.pending===entry;
+          detach(entry);
+          if(wasPending){state.pending=null;state.loading=false;}
+          else {state.active=null;if(!state.pending)state.retry=()=>state.addPage(state.limit);}
+          if(state.pending)return;
+          masterAdminDataLoading=false;
+          state.error='এই অংশের ডাটা লোড হয়নি। আবার চেষ্টা করুন।';
+          paintAdminReportPaging();
+        });
       };
       if(activeAdminTab==='report'){const body=document.getElementById('adminTableBody');if(body)body.innerHTML='<tr><td colspan="14" style="text-align:center;padding:18px">ডাটা লোড হচ্ছে…</td></tr>';updateSummaryCards(0,0,0,0,0,0,0,0,0);renderMissingDsoList(new Set());}
-      state.addPage(null);
+      state.addPage(ADMIN_REPORT_BATCH);
     }
 
     function onAdminDateFilterChange() {
@@ -5847,26 +5872,12 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         loadMasterAdminData('month');
         return;
       }
-      if (!globalAllData) return;
-      document.getElementById("filterDate").value = "";
-      groupReportMonth = getLocalMonthString();
-      const currentMonth = groupReportMonth;
-      const activeDsos = getActiveDsoFilterSet();
-      const filteredData = {};
-      const submittedDsoSet = new Set();
-      Object.keys(globalAllData).forEach(key => {
-        const item = globalAllData[key] || {};
-        const userId = String(item.userId || "").trim();
-        if (item.date && item.date.startsWith(currentMonth) && activeDsos.has(userId)) {
-          submittedDsoSet.add(userId);
-          filteredData[key] = item;
-        }
-      });
-      if (activeAdminTab === 'report') {
-        renderMissingDsoList(submittedDsoSet, activeDsos);
-        renderAdminTable(filteredData);
-      } else if (activeAdminTab === 'bank') renderBankDetailsTable(filteredData);
-      else if (activeAdminTab === 'notes') renderNotesSummaryTable(filteredData);
+      if(isGroupAdmin(currentUser)){
+        document.getElementById('filterDate').value='';
+        groupReportMonth=getLocalMonthString();
+        realtimeListenerAttached=false;
+        listenRealtimeData();
+      }
     }
 
     function filterAllData() {
@@ -5874,14 +5885,14 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         document.getElementById('filterDate').value='';slipApprovalViewMode='all';renderSlipApprovalFilters();return;
       }
       if (currentUser === 'admin') {
-        document.getElementById("filterDate").value = "";
+        document.getElementById('filterDate').value='';
         loadMasterAdminData('all');
-        return;
+      }else if(isGroupAdmin(currentUser)){
+        document.getElementById('filterDate').value='';
+        groupReportMonth='';
+        realtimeListenerAttached=false;
+        listenRealtimeData();
       }
-      if (!globalAllData) return;
-      document.getElementById("filterDate").value = "";
-      groupReportMonth = "";
-      applyAdminFilters(true);
     }
 
     function renderMissingDsoList(submittedSet, activeDsoSet = null) {
