@@ -1,5 +1,5 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2026.11.30.1">
+<meta name="investment-release-version" content="2026.12.01.1">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1168,7 +1168,7 @@ function balanceCalculator(){
  const results=node('div');results.className='card bank-net-grid';form.append(results);
  const refresh=node('button','↻ Refresh Source Data');refresh.type='button';refresh.className='add-row';form.append(refresh);
  const {save,status}=submitTools(form,box);let loading=true,busy=false,loaded=false,sourceEpoch=0,dsoSyncError=false,bankSyncError=false,editExpected=null,bankDrafts={},previous=null,approved=[],withdrawalRows=[],maValue=0,bankValue=0;
- const numeric=x=>[netMA,cashHand,netCash,netBank,totalClosing].includes(x)?Number(String(x.value||'0').replace(/,/g,'')):amount(x.value);let refundManual=false,liftingManual=false;lifting.addEventListener('input',()=>{liftingManual=true;delete netMA.dataset.testManual;});maRefund.addEventListener('input',()=>{refundManual=true;delete netMA.dataset.testManual;});
+ const numeric=x=>[netMA,cashHand,netCash,netBank,totalClosing].includes(x)?Number(String(x.value||'0').replace(/,/g,'')):amount(x.value);let refundManual=false;lifting.readOnly=true;maRefund.addEventListener('input',()=>{refundManual=true;delete netMA.dataset.testManual;});
  const refundTotal=()=>selectedDateMARefundTotal(withdrawalRows,date.value);
 
  const prior=()=>window.investmentPriorCapital(items,date.value);
@@ -1182,12 +1182,11 @@ function balanceCalculator(){
  function applyWithdrawalRows(value){
   withdrawalRows=Object.values(value||{});delete cashBankReceived.dataset.testManual;
   cashBankReceived.value=inputMoney(selectedDateBankCashReceived(withdrawalRows,date.value));
-  if(!liftingManual){lifting.value=inputMoney(selectedDateLiftingTotal(withdrawalRows,date.value));delete netMA.dataset.testManual;}
   if(!refundManual)maRefund.value=inputMoney(refundTotal());
   syncWithdrawalDrafts();
  }
  function calculatorSourceSignature(){
-  return JSON.stringify({receive:numeric(receive),send:numeric(send),cashIssueDso:numeric(cashIssue),marketCash:numeric(marketTeam),cashFromBank:numeric(cashBankReceived),banks:banks.map(bank=>{const row=bankDrafts[bank]||{};return ['depositDso','depositRefund','fundTransfer','chequeWithdrawal','expenseBankCharge'].map(key=>Number(row[key])||0);})});
+  return JSON.stringify({receive:numeric(receive),send:numeric(send),cashIssueDso:numeric(cashIssue),marketCash:numeric(marketTeam),cashFromBank:numeric(cashBankReceived),lifting:numeric(lifting),banks:banks.map(bank=>{const row=bankDrafts[bank]||{};return ['depositDso','depositRefund','fundTransfer','chequeWithdrawal','expenseBankCharge'].map(key=>Number(row[key])||0);})});
  }
  function watchWithdrawals(selectedDate,epoch){
   window.stopCalculatorWithdrawalSync?.();const ref=database.ref('bankTrackerEntries').orderByChild('date').equalTo(selectedDate);
@@ -1225,6 +1224,7 @@ function balanceCalculator(){
   save.disabled=preview||loading||busy||!loaded||dsoSyncError||bankSyncError;save.textContent=editExpected?'Update Submit':'Submit';
   if(loading)return;
   try{
+   lifting.value=inputMoney(selectedDateLiftingTotal(withdrawalRows,date.value));
    [netMA,cashHand,netCash,netBank,totalClosing].forEach(input=>delete input.dataset.testManual);
    const movements=collectCashHeadOffice(headOfficeRows),cashTotals=window.investmentCashTotals({openingCash:numeric(cashOpening),cashReceivedFromBank:numeric(cashBankReceived),cashIssueDso:numeric(cashIssue),cashDepositLifting:numeric(cashLifting),marketCash:{total:numeric(marketTeam)},transfers:{salary:numeric(cashSalary),routeConvence:numeric(cashRoute),petty:numeric(cashPetty),pettySource:pettySource.value||"Cash"},headOfficeMovements:movements});
    delete cashHeadOfficeReceived.dataset.testManual;cashHeadOfficeReceived.value=inputMoney(cashTotals.cashReceivedFromHeadOffice);cashHand.value=inputMoney(cashTotals.cashInHand);netCash.value=inputMoney(cashTotals.netCash);
@@ -1253,7 +1253,6 @@ function balanceCalculator(){
   [...headOfficeRows.children].forEach((row,index)=>{const movement=movements[index]||{};for(const [name,value]of [['cash_ho_direction',movement.direction],['cash_ho_type',movement.balanceType??(movement.via==='bank'?'bank':'cash')],['cash_ho_bank',movement.bankName],['cash_ho_person',movement.personName],['cash_ho_amount',inputMoney(movement.amount)]]){
    const input=row.querySelector('[name='+name+']');input.value=value||'';
   }row.querySelector('[name=cash_ho_type]').dispatchEvent(new Event('change',{bubbles:true}));});
-  liftingManual=false;
   if(!liveSources){
    maRefund.value=inputMoney(saved.refund??refundTotal());
    refundManual=saved.refund!==undefined;
@@ -1289,7 +1288,7 @@ function balanceCalculator(){
  }
  form.addEventListener('investment-draft-resume',()=>{if(!date.value)return;if(loaded)watchWithdrawals(date.value,sourceEpoch);else if(!loading)source();});
  refresh.onclick=()=>source(true);
- date.onchange=()=>{editExpected=null;pettySource.value='Cash';for(const input of [cashSalary,cashRoute,cashPetty])input.value='';refundManual=false;liftingManual=false;delete commissionReceived.dataset.testManual;commissionReceived.value='';choice.value='';bankDrafts={};source();};
+ date.onchange=()=>{editExpected=null;pettySource.value='Cash';for(const input of [cashSalary,cashRoute,cashPetty])input.value='';refundManual=false;delete commissionReceived.dataset.testManual;commissionReceived.value='';choice.value='';bankDrafts={};source();};
  form.onsubmit=async event=>{
   event.preventDefault();if(busy||!loaded||loading||dsoSyncError||bankSyncError||preview||!form.reportValidity()||String(bridge.getUser())!==owner)return;
   busy=true;date.disabled=true;paint();
