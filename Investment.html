@@ -1068,7 +1068,16 @@ function selectedDateDsoTotals(legacy,ledger,selectedDate){
  return {receive:received/100,send:sent/100,count:reports.size,cashIssueDso:cashIssued/100,marketCash,bankDeposits};
 }
 
-function selectedDateLiftingTotal(entries,date){return Object.values(entries||{}).filter(x=>x?.type==='withdrawal'&&x.scope==='company'&&x.date===date).reduce((sum,x)=>sum+(Array.isArray(x.reasonAmounts)?x.reasonAmounts.filter(r=>String(r.reason||'').trim().toLowerCase()==='for lifting').reduce((n,r)=>n+Math.round((Number(r.amount)||0)*100),0):String(x.purpose||'').trim().toLowerCase()==='for lifting'?Math.round((Number(x.amount)||0)*100):0),0)/100;}
+function selectedDateLiftingTotal(entries,date){
+ const forLifting=reason=>/^for lifting$/i.test(String(reason??'').trim().replace(/\s+/g,' '));
+ const cents=value=>Math.round((Number(String(value??0).replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/,/g,''))||0)*100);
+ return Object.values(entries||{}).filter(row=>['withdrawal','cheque'].includes(row?.type)&&row.scope==='company'&&row.date===date).reduce((sum,row)=>{
+  if(Array.isArray(row.reasonAmounts)&&row.reasonAmounts.length){
+   return sum+row.reasonAmounts.reduce((total,item)=>total+(forLifting(item?.reason)?cents(item.amount):0),0);
+  }
+  return sum+(forLifting(row.purpose)?cents(row.amount):0);
+ },0)/100;
+}
 function selectedDateBankCashReceived(entries,date){const accepted=reason=>['for dso cash','refund','dh volt'].includes(String(reason||'').trim().toLowerCase().replace(/\s+/g,' '));const cents=value=>Math.round((Number(String(value??0).replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/,/g,''))||0)*100);return Object.values(entries||{}).filter(x=>['withdrawal','cheque'].includes(x?.type)&&x.scope==='company'&&x.date===date).reduce((sum,x)=>sum+(Array.isArray(x.reasonAmounts)&&x.reasonAmounts.length?x.reasonAmounts.filter(r=>accepted(r.reason)).reduce((n,r)=>n+cents(r.amount),0):accepted(x.purpose)?cents(x.amount):0),0)/100;}
 function selectedDateMARefundTotal(entries,date){
  const isRefund=value=>String(value||'').trim().toLowerCase()==='refund';
