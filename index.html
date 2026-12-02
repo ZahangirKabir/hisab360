@@ -1401,7 +1401,7 @@ html body #adminPageSlipApproval .slip-filter-field select:focus{outline:0;borde
     <div style="width:min(100%,420px);background:#fff;border-radius:18px;padding:28px 22px;box-shadow:0 25px 70px rgba(0,0,0,.25);border-top:5px solid #00695c"><div style="font-size:39px" aria-hidden="true">🔄</div><h2 id="releaseGateTitle" style="margin:7px 0;color:#004d40">নতুনে স্বাগতম!</h2><p id="releaseGateMessage" style="margin:12px 0 20px;line-height:1.6">আপনার অভিজ্ঞতা আরও চমৎকার করতে আমরা অ্যাপটি আপডেট করেছি।</p><button class="btn" style="width:100%;min-height:46px" onclick="applyRequiredUpdate()">এখনই আপডেট করুন</button></div>
   </div>
   <div id="passwordGate" role="alertdialog" aria-modal="true" style="display:none;position:fixed;inset:0;background:#fff;z-index:999998;padding:25px;align-items:center;justify-content:center;text-align:center;">
-    <div style="max-width:440px;width:100%;padding:20px;background:#fff;border:1px solid #d6e7e6;border-radius:16px;box-shadow:0 8px 28px #004d4014"><h2>🔑 ডিফল্ট পাসওয়ার্ড পরিবর্তন বাধ্যতামূলক</h2><input id="gateOldPassword" type="password" placeholder="বর্তমান পাসওয়ার্ড" style="width:100%;padding:12px;margin:8px 0"><input id="gateNewPassword" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" style="width:100%;padding:12px;margin:8px 0"><button class="btn" onclick="changePasswordAtGate()">পাসওয়ার্ড পরিবর্তন করুন</button><p id="passwordGateError" role="alert" style="color:#c62828;margin-top:10px;overflow-wrap:anywhere;white-space:normal;font-size:14px;line-height:1.6"></p><button type="button" onclick="logout()" style="background:transparent;border:0;color:#557573;padding:10px;cursor:pointer">লগইনে ফিরে যান</button></div>
+    <div style="max-width:440px;width:100%;padding:20px;background:#fff;border:1px solid #d6e7e6;border-radius:16px;box-shadow:0 8px 28px #004d4014"><h2>🔑 ডিফল্ট পাসওয়ার্ড পরিবর্তন বাধ্যতামূলক</h2><label for="gateOldPassword" style="display:block;text-align:left;font-weight:600;margin-top:8px">বর্তমান পাসওয়ার্ড</label><input id="gateOldPassword" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="বর্তমান পাসওয়ার্ড" style="width:100%;padding:12px;margin:8px 0"><label for="gateNewPassword" style="display:block;text-align:left;font-weight:600;margin-top:8px">নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</label><input id="gateNewPassword" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" style="width:100%;padding:12px;margin:8px 0"><button class="btn" onclick="changePasswordAtGate()">পাসওয়ার্ড পরিবর্তন করুন</button><p id="passwordGateError" role="alert" style="color:#c62828;margin-top:10px;overflow-wrap:anywhere;white-space:normal;font-size:14px;line-height:1.6"></p><button type="button" onclick="logout()" style="background:transparent;border:0;color:#557573;padding:10px;cursor:pointer">লগইনে ফিরে যান</button></div>
   </div>
 <script>
 /* Billing-free canonical daily ledger. No images are stored in financial records. */
@@ -2022,7 +2022,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.11.24.1';
+    const APP_RELEASE_VERSION = '2026.12.02.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -2675,7 +2675,12 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     }
 
     function defaultPasswordFor(id) { return isGroupAdmin(id) ? SUB_ADMIN_PASSWORD : '123456'; }
-    function showPasswordGate() { document.getElementById('passwordGate').style.display='flex'; }
+    function showPasswordGate() {
+      document.getElementById('gateOldPassword').value='';
+      document.getElementById('gateNewPassword').value='';
+      document.getElementById('passwordGateError').textContent='';
+      document.getElementById('passwordGate').style.display='flex';
+    }
     async function updateOwnPassword(oldPass,newPass) {
       if (!currentUser) throw new Error('আগে লগইন করুন।');
       if (!oldPass || !newPass || newPass.length < 8) throw new Error('বর্তমান এবং কমপক্ষে ৮ অক্ষরের নতুন পাসওয়ার্ড দিন।');
