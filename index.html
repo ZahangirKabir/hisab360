@@ -2022,7 +2022,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.02.1';
+    const APP_RELEASE_VERSION = '2026.12.02.2';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7600,5 +7600,40 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
       color: transparent !important;
     }
   }
+}
+</style>
+
+<style id="login-small-screen-layout">
+@media screen {
+  html body #passwordGate {
+    box-sizing: border-box;
+    overflow-y: auto;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  }
+  html body #passwordGate > div {
+    box-sizing: border-box;
+    flex: 0 1 440px;
+    min-width: 0;
+    margin: auto;
+    padding: clamp(14px, 4vw, 20px) !important;
+    overflow-wrap: anywhere;
+  }
+  html body #passwordGate h2 { font-size: clamp(1rem, 4.6vw, 1.35rem); line-height: 1.4; }
+  html body #passwordGate input { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 16px; }
+  html body #passwordGate button { max-width: 100%; white-space: normal; }
+}
+@media screen and (max-width: 480px), screen and (max-height: 520px) {
+  html body.login-design-visible { padding: 12px !important; }
+  html body.login-design-visible #loginSection.login-box {
+    width: 100% !important;
+    max-width: 390px !important;
+    min-width: 0 !important;
+    margin: clamp(0px, 3svh, 16px) auto 12px !important;
+    padding: clamp(14px, 4.5vw, 24px) !important;
+  }
+  html body #loginSection .login-field > input { min-width: 0; max-width: 100%; font-size: 16px !important; }
+  html body #loginSection .login-brand-tagline { overflow-wrap: anywhere; }
 }
 </style>
