@@ -1,5 +1,5 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2026.12.06.1">
+<meta name="investment-release-version" content="2026.12.06.2">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -290,6 +290,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 #balanceCalculatorForm .calculator-net>input[readonly]{width:100%;max-width:none;background:#eaf4ee!important;border-color:#d9eadd!important;color:#17613d!important;text-align:left;font-size:14px!important;font-weight:650!important}
 #balanceCalculatorForm .calculator-subtotal>label{font-weight:600!important}
 #balanceCalculatorForm .calculator-subtotal>input[readonly]{background:#eef3f0!important}
+#balanceCalculatorForm .calculator-bank-debits{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:inherit;column-gap:16px}
+@media(max-width:390px){#balanceCalculatorForm .calculator-bank-debits{grid-column:1/-1;column-gap:12px}}
 #balanceCalculatorForm .calculator-bank-choice{grid-column:1/-1;width:100%;max-width:255px;margin-bottom:2px}
 #balanceCalculatorForm>.compact-capital-date{padding:0!important;border:0!important;max-width:215px}
 #balanceCalculatorForm>.compact-capital-date>.fields{grid-template-columns:minmax(0,1fr)}
@@ -1161,7 +1163,10 @@ function balanceCalculator(){
  const headOfficeRows=cashHeadOfficeRows(cashArea);headOfficeRows.parentElement.style.gridColumn='1 / -1';const cashTransfersArea=section(cashArea,'Cash Transfer');cashTransfersArea.style.gridColumn='1 / -1';cashTransfersArea.parentElement.hidden=true;cashTransfersArea.parentElement.style.display='none';const cashSalary=field(cashTransfersArea,'Salary','calc_transfer_salary'),cashRoute=field(cashTransfersArea,'Route Convence','calc_transfer_route');cashPetty.closest('.field').after(netCash.closest('.field'));
  [marketTeam,netCash].forEach(input=>input.readOnly=true);
  const bankArea=section(form,'Bank Balance Calculation'),choice=select(bankArea,'Bank','calc_bank',[['','All Bank'],...banks.map(b=>[b,b])]);choice.required=false;
- const bankOpening=field(bankArea,'Opening Balance','calc_bank_opening'),depositDso=field(bankArea,'Bank Deposit-DSO','calc_bank_deposit_dso'),depositRefund=field(bankArea,'Bank Deposit-Refund','calc_bank_deposit_refund'),transfer=field(bankArea,'Fund Transfer','calc_bank_transfer'),withdraw=field(bankArea,'Withdraw by Cheque','calc_bank_withdraw'),netBank=field(bankArea,'Net Bank Balance','calc_net_bank');
+ const bankOpening=field(bankArea,'Opening Balance','calc_bank_opening'),depositDso=field(bankArea,'Bank Deposit-DSO','calc_bank_deposit_dso'),depositRefund=field(bankArea,'Bank Deposit-Refund','calc_bank_deposit_refund'),transfer=field(bankArea,'Fund Transfer','calc_bank_transfer');
+ const bankDebits=node('div');bankDebits.className='calculator-bank-debits';bankArea.append(bankDebits);
+ const withdraw=field(bankDebits,'Withdraw by Cheque','calc_bank_withdraw'),bankCharge=field(bankDebits,'Bank Charge','calc_bank_charge'),netBank=field(bankArea,'Net Bank Balance','calc_net_bank');
+ bankCharge.readOnly=true;bankCharge.title='Select a bank to enter a charge. Enter charges here or in Daily Expense.';
  [bankOpening,depositDso,depositRefund,transfer,withdraw,netBank].forEach(x=>x.readOnly=true);
  maArea.parentElement.classList.add('calculator-ma');cashArea.parentElement.classList.add('calculator-cash');bankArea.parentElement.classList.add('calculator-bank');[netMA,netCash,netBank].forEach(input=>input.closest('.field').classList.add('calculator-net'));cashHand.closest('.field').classList.add('calculator-subtotal');choice.closest('.field').classList.add('calculator-bank-choice');
  const closingArea=section(form,'Closing Working Capital');closingArea.parentElement.classList.add('calculator-closing');const totalClosing=field(closingArea,'Total Closing','calc_total_closing');totalClosing.disabled=true;
@@ -1222,6 +1227,7 @@ function balanceCalculator(){
  }
  function paint(throwOnError=false){
   save.disabled=preview||loading||busy||!loaded||dsoSyncError||bankSyncError;save.textContent=editExpected?'Update Submit':'Submit';
+  bankCharge.readOnly=!choice.value||!loaded||loading||busy;
   if(loading)return;
   try{
    lifting.value=inputMoney(selectedDateLiftingTotal(withdrawalRows,date.value));
@@ -1241,7 +1247,17 @@ function balanceCalculator(){
   }catch(e){status.textContent=e.message;if(throwOnError===true)throw e;}
  }
  window.syncCalculatorExpenses=()=>{if(form.isConnected&&loaded)paint();};
- choice.onchange=()=>{const b=choice.value;[bankOpening,depositDso,depositRefund,transfer,withdraw,netBank].forEach(input=>delete input.dataset.testManual);if(b){const x=bankDrafts[b]||{};bankOpening.value=inputMoney(x.opening||0);depositDso.value=inputMoney(x.depositDso??x.deposit??0);depositRefund.value=inputMoney(x.depositRefund||0);transfer.value=inputMoney(x.fundTransfer||0);withdraw.value=inputMoney(x.chequeWithdrawal||0);}netBank.closest('.field').querySelector('label').textContent=b?'Net '+b+' Balance':'Net Bank Balance';paint();};
+ bankCharge.addEventListener('input',()=>{
+  const row=bankDrafts[choice.value];
+  if(!row||!loaded||loading||busy)return;
+  try{row.bankCharge=Math.round((numeric(bankCharge)+(Number(row.expenseBankCharge)||0))*100)/100;}
+  catch(error){bankCharge.setCustomValidity(error.message);}
+ });
+ window.syncCalculatorExpenses=()=>{if(form.isConnected&&loaded)paint();};
+ choice.onchange=()=>{const b=choice.value;
+ bankCharge.readOnly=!b||!loaded||loading||busy;
+ bankCharge.setCustomValidity('');
+ bankCharge.value=inputMoney(b?window.investmentLegacyBankCharge(bankDrafts[b]):Object.values(bankDrafts).reduce((sum,row)=>sum+Math.round(window.investmentLegacyBankCharge(row)*100),0)/100);[bankOpening,depositDso,depositRefund,transfer,withdraw,netBank].forEach(input=>delete input.dataset.testManual);if(b){const x=bankDrafts[b]||{};bankOpening.value=inputMoney(x.opening||0);depositDso.value=inputMoney(x.depositDso??x.deposit??0);depositRefund.value=inputMoney(x.depositRefund||0);transfer.value=inputMoney(x.fundTransfer||0);withdraw.value=inputMoney(x.chequeWithdrawal||0);}netBank.closest('.field').querySelector('label').textContent=b?'Net '+b+' Balance':'Net Bank Balance';paint();};
  form.addEventListener('input',event=>{if(event.target===choice||event.target===date)return;paint();});
  function restoreSavedCalculator(saved,liveSources=false){
   commissionReceived.value=inputMoney(saved.commissionReceived);
@@ -1353,7 +1369,7 @@ function pettyForm(){const box=card('Daily Expense'),form=node('form');form.id='
  form.onsubmit=async e=>{e.preventDefault();if(busy||preview||!form.reportValidity()||bridge.getUser()!==owner)return;try{if(!dataReady)throw Error('ডাটা লোড শেষ হলে আবার চেষ্টা করুন।');const date=form.elements.date.value,expenses=[...rows.children].map(row=>({expenseType:row.querySelector('[name=expense_type]').value,note:row.querySelector('[name=expense_details]').value.trim(),amount:amount(row.querySelector('[name=expense_amount]').value),...(row.querySelector('[name=expense_type]').value==='Bank Charge'?{bankName:row.querySelector('[name=expense_bank]').value}:{})}));if(expenses.some(x=>x.expenseType==='Bank Charge'&&!banks.includes(x.bankName)))throw Error('Bank Charge-এর ব্যাংক নির্বাচন করুন।');if(date>today())throw Error('ভবিষ্যতের খরচের তারিখ দেওয়া যাবে না।');if(items[date.slice(0,7)+'_pettyMonthClosing'])throw Error(monthLabel(date.slice(0,7))+' বন্ধ আছে। Petty Cash Report থেকে মাসটি Reopen করুন।');if(expenses.some(x=>!x.expenseType||!x.note||x.amount<=0))throw Error('প্রতিটি খরচের ধরন, বিবরণ ও ০-এর বেশি Amount দিন।');busy=true;save.disabled=true;status.textContent='Saving…';const payload={type:'petty',scope:'company',date,expenses,amount:Math.round(expenses.reduce((n,x)=>n+x.amount,0)*100)/100,note:expenses.map(x=>x.expenseType+': '+x.note).join('; ')},ticket=await window.investmentSubmissionTicket(owner,'expense',payload),record={...payload,submissionId:ticket.id,submissionFingerprint:ticket.fingerprint,createdBy:owner,createdAt:bridge.serverTimestamp},beforeSave=items,result=await window.investmentCommitRecord(bridge,'investmentEntries',ticket.key,record);if(result.investmentEntries&&items===beforeSave)items=result.investmentEntries;else items[ticket.key]=result.value;window.investmentFinishTicket(ticket);rows.replaceChildren();rows.parentElement.querySelector('.add-row').click();update();render();status.textContent='✅ '+date+' তারিখের খরচ '+monthLabel(date.slice(0,7))+' রিপোর্টে সেভ হয়েছে।';const charges=window.investmentExpenseBankCharges({[ticket.key]:result.value},date);if(Object.keys(charges).length){const details=Object.entries(charges).map(([bank,charge])=>bank+' '+money(charge)).join(', ');status.textContent+=' Bank Charge ('+details+') '+(items[date+'_calculator']?.type==='calculator'?'সংশ্লিষ্ট ব্যাংকের Net Bank Balance থেকে বাদ হয়েছে।':'ওই তারিখের Working Balance Calculator-এ হিসাব করার সময় সংশ্লিষ্ট ব্যাংকের Net Bank Balance থেকে বাদ যাবে।');}}catch(error){status.textContent='Submit হয়নি: '+error.message;}finally{busy=false;save.disabled=preview;}};
 }
 
-function bankChargeExpenseRows(entries){return Object.values(entries||{}).filter(x=>x?.scope==='company'&&x.type==='calculator'&&x.date).flatMap(record=>Object.entries(record.bankCalculations||{}).filter(([,bank])=>window.investmentLegacyBankCharge(bank)>0).map(([bank,value])=>({sourceRecord:record,date:record.date,expenseDate:record.date,expenseType:'Bank Charge',amount:window.investmentLegacyBankCharge(value),note:bank+' Bank Charge',bankName:bank})));}
+function bankChargeExpenseRows(entries){return Object.values(entries||{}).filter(x=>x?.scope==='company'&&x.type==='calculator'&&x.date).flatMap(record=>Object.entries(record.bankCalculations||{}).filter(([,bank])=>window.investmentLegacyBankCharge(bank)>0).map(([bank,value])=>({sourceRecord:record,date:record.date,expenseDate:record.date,expenseType:'Bank Charge',amount:window.investmentLegacyBankCharge(value),note:bank+' Bank Charge',bankName:bank,bankPaid:true})));}
 function expenseRows(entries,month,type='',byExpenseDate=false){const manual=Object.values(entries).filter(x=>x?.scope==='company'&&x.type==='petty').flatMap(x=>(Array.isArray(x.expenses)?x.expenses:[{expenseDate:x.date,expenseType:'Other / Legacy',amount:x.amount,note:x.note}]).map(y=>({sourceRecord:x,date:byExpenseDate?(y.expenseDate||x.date):x.date,expenseDate:y.expenseDate||x.date,expenseType:y.expenseType||'Other / Legacy',amount:Number(y.amount)||0,note:y.note||'',bankName:y.bankName||'',bankPaid:y.expenseType==='Bank Charge'&&banks.includes(y.bankName)})));return [...manual.filter(x=>String(x.date).startsWith(month)),...bankChargeExpenseRows(entries).filter(x=>String(x.date).startsWith(month))].filter(x=>!type||x.expenseType===type).sort((a,b)=>a.date.localeCompare(b.date)||a.expenseDate.localeCompare(b.expenseDate));}
 function monthLabel(month){if(!/^\d{4}-\d{2}$/.test(month))return '';return new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z'));}
 function reportActions(container,title){const actions=node('div');actions.className='report-export-actions';for(const [kind,label]of [['print','Print'],['excel','Download']]){const b=node('button',label);b.type='button';b.className=kind==='print'?'report-print':'report-download';b.onclick=()=>window.exportWorkingCapital(kind,b,title==='Total Investment'?null:container,title);actions.append(b);}
