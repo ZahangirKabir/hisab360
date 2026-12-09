@@ -1,5 +1,5 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2026.12.06.2">
+<meta name="investment-release-version" content="2026.12.09.1">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1330,7 +1330,7 @@ function balanceCalculator(){
 }
 
 
-const expenseTypes=['Salary','Festival Bonus','Transportation Expenditure (DSO)','Transportation Expenditure (DSS & DM)','DH Rent',"Electric Bill (June'25)",'WIFI Bill','Mobile Bill','Printing and Stationery','Office Maintenance','First Aid Medicine','Bank Charge','Bank Transport','Courier Charge','Lunch Bill (Nagad Audit Team)','Entertainment','Uddokta Camapign','Employee ID'];
+const expenseTypes=['Salary','Festival Bonus','Transportation Expenditure (DSO)','Transportation Expenditure (DSS & DM)','Variable (DSO, DSS & DM)','DH Rent',"Electric Bill (June'25)",'WIFI Bill','Mobile Bill','Printing and Stationery','Office Maintenance','First Aid Medicine','Bank Charge','Bank Transport','Courier Charge','Lunch Bill (Nagad Audit Team)','Entertainment','Uddokta Camapign','Employee ID'];
 const declarations=entries=>Object.values(entries).filter(x=>x?.scope==='company'&&x.type==='pettyDeclaration').sort((a,b)=>a.date.localeCompare(b.date));
 function priorDeclaration(entries,date){return declarations(entries).filter(x=>x.date<date).at(-1);}
 function pettyTransferForDate(entries,date){const records=Object.values(entries||{}).filter(x=>x?.scope==='company'&&x.date===date),calculator=records.find(x=>x.type==='calculator'&&x.cashCalculation?.transfers);if(calculator)return Math.round(Number(calculator.cashCalculation.transfers.petty||0)*100)/100;return records.filter(x=>x.type==='capital').reduce((n,x)=>n+Math.round(Number(x.transfers?.petty??x.pettyCashTransfer??0)*100),0)/100;}
@@ -1761,7 +1761,7 @@ window.exportWorkingCapital=async function(mode,button,container=null,reportTitl
  const get=path=>path.reduce((value,key)=>value?.[key],draft);
  const put=(path,value)=>{let target=draft;for(let i=0;i<path.length-1;i++){target[path[i]]??=typeof path[i+1]==='number'?[]:{};target=target[path[i]];}target[path.at(-1)]=value;};
  const bankNames=['Islami','Pubali','City','DBBL','Agroni','UCB','Sonali'];
- const expenseNames=['Salary','Festival Bonus','Transportation Expenditure (DSO)','Transportation Expenditure (DSS & DM)','DH Rent',"Electric Bill (June'25)",'WIFI Bill','Mobile Bill','Printing and Stationery','Office Maintenance','First Aid Medicine','Bank Charge','Bank Transport','Courier Charge','Lunch Bill (Nagad Audit Team)','Entertainment','Uddokta Camapign','Employee ID'];
+ const expenseNames=['Salary','Festival Bonus','Transportation Expenditure (DSO)','Transportation Expenditure (DSS & DM)','Variable (DSO, DSS & DM)','DH Rent',"Electric Bill (June'25)",'WIFI Bill','Mobile Bill','Printing and Stationery','Office Maintenance','First Aid Medicine','Bank Charge','Bank Transport','Courier Charge','Lunch Bill (Nagad Audit Team)','Entertainment','Uddokta Camapign','Employee ID'];
  const transferSum=()=>window.capitalCashCalculation(0,draft.headOfficeTransfer,draft.transfers).cashTransferTotal;
  if(draft.type==='capital'&&draft.closing?.cashBeforeTransfer===undefined)put(['closing','cashBeforeTransfer'],Math.round(((Number(draft.closing?.cashInHand)||0)+transferSum())*100)/100);
  if(draft.type==='calculator')for(const row of draft.cashCalculation?.headOfficeMovements||[])if(row.balanceType===undefined)row.balanceType='cash';
