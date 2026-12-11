@@ -881,9 +881,7 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
 </style>
 <style id="login-cash-flow-theme">
   html body.login-design-visible {
-    background: radial-gradient(ellipse at 15% 18%, #fafff9 0%, transparent 45%),
-      radial-gradient(ellipse at 86% 76%, #c8ddef 0%, transparent 53%),
-      linear-gradient(145deg, #daefe7, #f4f9f8 51%, #e1ecf8);
+    background: transparent;
   }
   #loginCashFlow { display: none; }
   body.login-design-visible #loginCashFlow {
@@ -895,10 +893,6 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     box-sizing: border-box;
     margin: 0 auto 16px;
     padding: 36px 0 12px;
-    border: 1px solid #fff;
-    border-radius: 20px;
-    background: linear-gradient(160deg, #ffffff9c, #eaf4f74d);
-    box-shadow: inset 0 1px 2px #fff, 0 16px 46px #284d6e12;
     color: #385368;
     text-align: center;
     pointer-events: none;
@@ -937,8 +931,8 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     width: clamp(30px, 9vw, 46px);
     aspect-ratio: 1;
     border-radius: 11px;
-    background: linear-gradient(145deg, #fff, #d9eaf0);
-    box-shadow: inset 0 1px 2px #fff, 0 4px 10px #254d6b16;
+    background: linear-gradient(145deg, #ffffff66, #d9eaf01a);
+    box-shadow: inset 0 1px 2px #ffffffc7, inset 0 0 0 1px #b1cad34d, 0 3px 10px #254d6b0e;
     font-size: clamp(15px, 5vw, 24px);
   }
   #loginCashFlow .cash-end { font-size: .85em; }
@@ -954,7 +948,7 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     font-size: 11px;
     line-height: 1;
     font-weight: 750;
-    animation: loginCashJourney 13s ease-in-out infinite both;
+    animation: loginCashJourney 22s ease-in-out infinite both;
   }
   #loginCashFlow .cash-coin {
     width: 17px;
@@ -973,12 +967,11 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     animation-delay: .65s;
   }
   @keyframes loginCashJourney {
-    0% { left: 12.5%; opacity: 0; transform: translate(-50%, 13px) scale(.65); }
-    11% { left: 12.5%; opacity: 1; transform: translate(-50%, -95%); }
-    33%, 41% { left: 37.5%; opacity: 1; transform: translate(-50%, -95%); }
-    59%, 67% { left: 62.5%; opacity: 1; transform: translate(-50%, -95%); }
-    85%, 92% { left: 87.5%; opacity: 1; transform: translate(-50%, -95%); }
-    100% { left: 87.5%; opacity: 0; transform: translate(-50%, 9px) scale(.65); }
+    0%, 100% { left: 12.5%; opacity: 0; transform: translate(-50%, 13px) scale(.65); }
+    7%, 93% { left: 12.5%; opacity: 1; transform: translate(-50%, -95%); }
+    18%, 23%, 77%, 82% { left: 37.5%; opacity: 1; transform: translate(-50%, -95%); }
+    32%, 37%, 63%, 68% { left: 62.5%; opacity: 1; transform: translate(-50%, -95%); }
+    47%, 53% { left: 87.5%; opacity: 1; transform: translate(-50%, -95%); }
   }
   @media (prefers-reduced-motion: reduce) {
     #loginCashFlow .cash-token { animation: none; transform: translate(-50%, -95%); }
@@ -1001,7 +994,7 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
   </div>
 
   <div id="loginCashFlow" aria-hidden="true">
-    <div class="cash-stage" lang="bn"><span class="cash-icon">🏺</span>মাটির ব্যাংক</div>
+    <div class="cash-stage"><span class="cash-icon">🏢</span>DH House</div>
     <div class="cash-stage"><span class="cash-icon">👤</span>DSO</div>
     <div class="cash-stage" lang="bn"><span class="cash-icon">🏪</span>উদ্যোক্তা</div>
     <div class="cash-stage" lang="bn"><span class="cash-icon">🤝</span>গ্রাহক<span class="cash-end" lang="en">Cash In / Cash Out</span></div>
@@ -2138,7 +2131,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.1';
+    const APP_RELEASE_VERSION = '2026.12.11.2';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
