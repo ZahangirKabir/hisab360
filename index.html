@@ -987,45 +987,31 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
 <style id="login-ledger-backdrop">
   @media screen {
     html body.login-design-visible {
-      isolation: isolate;
-      background: radial-gradient(ellipse at 49% 25%, #fff 4%, #ffffff00 62%),
-        radial-gradient(ellipse at 0% 90%, #dcefeb 0%, #dcefeb00 58%),
-        radial-gradient(ellipse at 100% 16%, #e3ebfa 0%, #e3ebfa00 58%),
-        #f5f9f8;
-    }
-    html body.login-design-visible::before,
-    html body.login-design-visible::after {
-      content: '';
-      display: block;
-      position: fixed;
-      z-index: -1;
-      pointer-events: none;
-      width: clamp(150px, 31vw, 430px);
-      height: clamp(230px, 57svh, 510px);
-      border: 1px solid #ffffffd9;
-      border-radius: 24px;
-      background:
-        linear-gradient(90deg, transparent 22%, #729eab38 22%, #729eab38 calc(22% + 1px), transparent calc(22% + 1px)),
-        repeating-linear-gradient(0deg, transparent 0 24px, #729eab2b 24px 25px),
-        linear-gradient(145deg, #ffffffc9, #e1edfa29);
-      box-shadow: 0 20px 70px #426a7e1c, inset 0 1px 0 #fff;
-    }
-    html body.login-design-visible::before {
-      inset: 30% auto auto -13%;
-      transform: rotate(-17deg);
-    }
-    html body.login-design-visible::after {
-      inset: 4% -13% auto auto;
-      transform: rotate(16deg);
+      --ledger-row: clamp(23px, 4svh, 34px);
+      --ledger-column: clamp(54px, 10vw, 150px);
+      --ledger-veil: ellipse 68% 76% at 50% 28%;
+      background-color: #f5f9f8;
+      background-image:
+        radial-gradient(var(--ledger-veil), #fbfdfc 12%, #fbfdfcf2 42%, #fbfdfc00 100%),
+        repeating-linear-gradient(0deg, #578d8617 0 1px, transparent 1px var(--ledger-row)),
+        repeating-linear-gradient(90deg, #578d8612 0 1px, transparent 1px var(--ledger-column)),
+        radial-gradient(ellipse at 0% 88%, #dcefeb, #dcefeb00 60%),
+        radial-gradient(ellipse at 100% 12%, #e3ebfa, #e3ebfa00 60%);
+      background-position: center;
     }
   }
   @media screen and (max-width: 600px) {
-    html body.login-design-visible::before { left: -112px; top: 43%; opacity: .55; }
-    html body.login-design-visible::after { right: -112px; top: 9%; opacity: .5; }
+    html body.login-design-visible {
+      --ledger-veil: ellipse 98% 66% at 50% 25%;
+    }
+  }
+  @media screen and (orientation: landscape) and (max-height: 480px) {
+    html body.login-design-visible {
+      --ledger-veil: ellipse 47% 105% at 50% 34%;
+    }
   }
   @media (forced-colors: active) {
-    html body.login-design-visible::before,
-    html body.login-design-visible::after { display: none; }
+    html body.login-design-visible { background: Canvas; }
   }
 </style>
 </head>
@@ -2180,7 +2166,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.15';
+    const APP_RELEASE_VERSION = '2026.12.11.16';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
