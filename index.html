@@ -2031,7 +2031,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.9';
+    const APP_RELEASE_VERSION = '2026.12.11.10';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7649,7 +7649,14 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
 
 <style id="login-cash-flow-theme">
   html body.login-design-visible {
-    background: transparent;
+    background-color: #edf5f2;
+    background-image:
+      radial-gradient(ellipse at 50% 26%, #fbfdfc 6%, #fbfdfcfa 29%, #fbfdfc00 74%),
+      repeating-linear-gradient(0deg, #306c641c 0 1px, transparent 1px 27px),
+      repeating-linear-gradient(90deg, #306c6424 0 1px, transparent 1px 100%),
+      linear-gradient(125deg, #d0e9df 0%, #eff7f2 44%, #dce7f5 100%);
+    background-size: auto, auto, clamp(58px, 12vw, 176px) 100%, auto;
+    background-position: center;
     padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left)) !important;
   }
@@ -7664,12 +7671,10 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
   }
   html body.login-design-visible #loginSection .login-field > input {
     font-size: 16px !important;
-    background: linear-gradient(155deg, #ffffffa8 0%, #eff8f580 52%, #cfe7e659 100%) !important;
+    background: transparent !important;
     border: 1px solid #7aa69a !important;
-    box-shadow: inset 0 1px 1px #ffffffdb, 0 3px 10px #23473e14 !important;
+    box-shadow: none !important;
     color: #173c32;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
   }
   html body.login-design-visible #loginSection .login-field > input::placeholder {
     color: #4d685f;
@@ -7677,17 +7682,13 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
   }
   html body.login-design-visible #loginSection .login-field > input:focus {
     border-color: #167454 !important;
-    box-shadow: inset 0 1px 1px #ffffffdb, 0 0 0 3px #19846838 !important;
+    box-shadow: 0 0 0 3px #19846838 !important;
   }
   html body.login-design-visible #loginSection .login-field-icon {
     color: #406b5e;
   }
   html body.login-design-visible #loginSection .login-field > input:autofill {
-    box-shadow: inset 0 0 0 100px #e7f4f0, 0 3px 10px #23473e14 !important;
     -webkit-text-fill-color: #173c32;
-  }
-  html body.login-design-visible #loginSection .login-field > input:autofill:focus {
-    box-shadow: inset 0 0 0 100px #e7f4f0, 0 0 0 3px #19846838 !important;
   }
   #loginCashFlow { display: none; }
   body.login-design-visible #loginCashFlow {
@@ -7812,5 +7813,8 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     }
     body.login-design-visible #loginCashFlow { margin-bottom: 8px; }
   }
-  @media print { body.login-design-visible #loginCashFlow { display: none; } }
+  @media print {
+    html body.login-design-visible { background: #fff !important; }
+    body.login-design-visible #loginCashFlow { display: none; }
+  }
 </style>
