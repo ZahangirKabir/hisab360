@@ -2166,7 +2166,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.18';
+    const APP_RELEASE_VERSION = '2026.12.11.19';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7803,6 +7803,9 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     margin: 0 auto 16px !important;
   }
   html body.login-design-visible #loginSection .login-field > input {
+    height: 40px !important;
+    min-height: 40px !important;
+    padding-block: 7px !important;
     font-size: 16px !important;
     background: linear-gradient(150deg, #ffffffd1, #f0faf85c 54%, #cfe9e469) !important;
     border: 1px solid #7aa69a !important;
