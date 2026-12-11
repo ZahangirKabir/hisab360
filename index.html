@@ -879,6 +879,111 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
 #deviceAdminContent .device-actions button{width:auto!important;min-height:36px!important;padding:7px 12px!important;font-size:12px!important;margin:0!important}#deviceAdminContent .device-status-badge{padding:3px 8px;font-size:11px}
 }
 </style>
+<style id="login-cash-flow-animation">
+  #loginCashFlow { display: none; }
+  body.login-design-visible #loginCashFlow {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(100%, 560px);
+    --cash-cycle: 52s;
+    box-sizing: border-box;
+    margin: 0 auto 16px;
+    padding: 36px 0 12px;
+    color: #385368;
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
+  }
+  #loginCashFlow .cash-stage {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 3px;
+    font-size: clamp(9px, 2.8vw, 12px);
+    line-height: 1.35;
+    font-weight: 600;
+  }
+  #loginCashFlow .cash-icon {
+    display: grid;
+    place-items: center;
+    width: clamp(30px, 9vw, 46px);
+    aspect-ratio: 1;
+    font-size: clamp(15px, 5vw, 24px);
+  }
+  #loginCashFlow .cash-token {
+    position: absolute;
+    z-index: 1;
+    top: 24px;
+    left: 12.5%;
+    display: grid;
+    place-items: center;
+    color: #593500;
+    box-shadow: 0 2px 5px #36445050;
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 750;
+    animation: loginCashJourney var(--cash-cycle) ease-in-out infinite both;
+  }
+  #loginCashFlow .cash-coin {
+    width: 17px;
+    height: 17px;
+    border: 1px solid #bd852a;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fff2ab, #e5a335);
+  }
+  #loginCashFlow .cash-note {
+    width: 23px;
+    height: 13px;
+    border: 1px solid #62a78a;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #ebfff1, #9cd8b3);
+    color: #17563e;
+    animation-delay: 1.35s;
+  }
+  @keyframes loginCashJourney {
+    0%, 100% { left: 12.5%; opacity: 0; transform: translate(-50%, 24px) scale(.48); }
+    6%, 94% { left: 12.5%; opacity: 1; transform: translate(-50%, -95%); }
+    11%, 89% { left: 25%; opacity: 1; transform: translate(-50%, -125%) rotate(-8deg); }
+    16%, 24%, 76%, 84% { left: 37.5%; opacity: 1; transform: translate(-50%, -95%); }
+    19%, 21%, 79%, 81% { left: 37.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
+    28%, 72% { left: 50%; opacity: 1; transform: translate(-50%, -125%) rotate(8deg); }
+    32%, 40%, 60%, 68% { left: 62.5%; opacity: 1; transform: translate(-50%, -95%); }
+    35%, 37%, 63%, 65% { left: 62.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
+    43%, 57% { left: 75%; opacity: 1; transform: translate(-50%, -125%) rotate(-8deg); }
+    46%, 54% { left: 87.5%; opacity: 1; transform: translate(-50%, -95%); }
+    49%, 51% { left: 87.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
+  }
+  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon {
+    position: relative;
+    animation: loginCashCelebrate var(--cash-cycle) ease-in-out infinite;
+  }
+  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after {
+    content: '✦  ✧';
+    position: absolute;
+    inset: -13px -10px auto;
+    color: #b37b22;
+    opacity: 0;
+    animation: loginCashSparkle var(--cash-cycle) ease-out infinite;
+  }
+  @keyframes loginCashCelebrate {
+    0%, 51.7%, 56%, 100% { transform: none; }
+    53% { transform: translateY(-5px) scale(1.12); }
+    54.5% { transform: translateY(1px) scale(.98); }
+  }
+  @keyframes loginCashSparkle {
+    0%, 51.7%, 56%, 100% { opacity: 0; transform: translateY(4px) scale(.75); }
+    53% { opacity: 1; transform: translateY(-4px) scale(1); }
+    55.5% { opacity: 0; transform: translateY(-8px) scale(1.1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon,
+    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after { animation: none; }
+    #loginCashFlow .cash-token { animation: none; transform: translate(-50%, -95%); }
+    #loginCashFlow .cash-note { left: 62.5%; }
+  }
+</style>
 </head>
 <body>
 
@@ -2031,7 +2136,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.13';
+    const APP_RELEASE_VERSION = '2026.12.11.14';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7704,109 +7809,6 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     background: #e4f3ec !important;
     border-color: #167454 !important;
     color: #104433 !important;
-  }
-  #loginCashFlow { display: none; }
-  body.login-design-visible #loginCashFlow {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: min(100%, 560px);
-    --cash-cycle: 52s;
-    box-sizing: border-box;
-    margin: 0 auto 16px;
-    padding: 36px 0 12px;
-    color: #385368;
-    text-align: center;
-    pointer-events: none;
-    user-select: none;
-  }
-  #loginCashFlow .cash-stage {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: 3px;
-    font-size: clamp(9px, 2.8vw, 12px);
-    line-height: 1.35;
-    font-weight: 600;
-  }
-  #loginCashFlow .cash-icon {
-    display: grid;
-    place-items: center;
-    width: clamp(30px, 9vw, 46px);
-    aspect-ratio: 1;
-    font-size: clamp(15px, 5vw, 24px);
-  }
-  #loginCashFlow .cash-token {
-    position: absolute;
-    z-index: 1;
-    top: 24px;
-    left: 12.5%;
-    display: grid;
-    place-items: center;
-    color: #593500;
-    box-shadow: 0 2px 5px #36445050;
-    font-size: 11px;
-    line-height: 1;
-    font-weight: 750;
-    animation: loginCashJourney var(--cash-cycle) ease-in-out infinite both;
-  }
-  #loginCashFlow .cash-coin {
-    width: 17px;
-    height: 17px;
-    border: 1px solid #bd852a;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #fff2ab, #e5a335);
-  }
-  #loginCashFlow .cash-note {
-    width: 23px;
-    height: 13px;
-    border: 1px solid #62a78a;
-    border-radius: 3px;
-    background: linear-gradient(135deg, #ebfff1, #9cd8b3);
-    color: #17563e;
-    animation-delay: 1.35s;
-  }
-  @keyframes loginCashJourney {
-    0%, 100% { left: 12.5%; opacity: 0; transform: translate(-50%, 24px) scale(.48); }
-    6%, 94% { left: 12.5%; opacity: 1; transform: translate(-50%, -95%); }
-    11%, 89% { left: 25%; opacity: 1; transform: translate(-50%, -125%) rotate(-8deg); }
-    16%, 24%, 76%, 84% { left: 37.5%; opacity: 1; transform: translate(-50%, -95%); }
-    19%, 21%, 79%, 81% { left: 37.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
-    28%, 72% { left: 50%; opacity: 1; transform: translate(-50%, -125%) rotate(8deg); }
-    32%, 40%, 60%, 68% { left: 62.5%; opacity: 1; transform: translate(-50%, -95%); }
-    35%, 37%, 63%, 65% { left: 62.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
-    43%, 57% { left: 75%; opacity: 1; transform: translate(-50%, -125%) rotate(-8deg); }
-    46%, 54% { left: 87.5%; opacity: 1; transform: translate(-50%, -95%); }
-    49%, 51% { left: 87.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
-  }
-  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon {
-    position: relative;
-    animation: loginCashCelebrate var(--cash-cycle) ease-in-out infinite;
-  }
-  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after {
-    content: '✦  ✧';
-    position: absolute;
-    inset: -13px -10px auto;
-    color: #b37b22;
-    opacity: 0;
-    animation: loginCashSparkle var(--cash-cycle) ease-out infinite;
-  }
-  @keyframes loginCashCelebrate {
-    0%, 51.7%, 56%, 100% { transform: none; }
-    53% { transform: translateY(-5px) scale(1.12); }
-    54.5% { transform: translateY(1px) scale(.98); }
-  }
-  @keyframes loginCashSparkle {
-    0%, 51.7%, 56%, 100% { opacity: 0; transform: translateY(4px) scale(.75); }
-    53% { opacity: 1; transform: translateY(-4px) scale(1); }
-    55.5% { opacity: 0; transform: translateY(-8px) scale(1.1); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon,
-    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after { animation: none; }
-    #loginCashFlow .cash-token { animation: none; transform: translate(-50%, -95%); }
-    #loginCashFlow .cash-note { left: 62.5%; }
   }
   @media screen and (max-height: 560px) {
     html body.login-design-visible #loginSection.login-box {
