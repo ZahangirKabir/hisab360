@@ -984,6 +984,50 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     #loginCashFlow .cash-note { left: 62.5%; }
   }
 </style>
+<style id="login-ledger-backdrop">
+  @media screen {
+    html body.login-design-visible {
+      isolation: isolate;
+      background: radial-gradient(ellipse at 49% 25%, #fff 4%, #ffffff00 62%),
+        radial-gradient(ellipse at 0% 90%, #dcefeb 0%, #dcefeb00 58%),
+        radial-gradient(ellipse at 100% 16%, #e3ebfa 0%, #e3ebfa00 58%),
+        #f5f9f8;
+    }
+    html body.login-design-visible::before,
+    html body.login-design-visible::after {
+      content: '';
+      display: block;
+      position: fixed;
+      z-index: -1;
+      pointer-events: none;
+      width: clamp(150px, 31vw, 430px);
+      height: clamp(230px, 57svh, 510px);
+      border: 1px solid #ffffffd9;
+      border-radius: 24px;
+      background:
+        linear-gradient(90deg, transparent 22%, #729eab38 22%, #729eab38 calc(22% + 1px), transparent calc(22% + 1px)),
+        repeating-linear-gradient(0deg, transparent 0 24px, #729eab2b 24px 25px),
+        linear-gradient(145deg, #ffffffc9, #e1edfa29);
+      box-shadow: 0 20px 70px #426a7e1c, inset 0 1px 0 #fff;
+    }
+    html body.login-design-visible::before {
+      inset: 30% auto auto -13%;
+      transform: rotate(-17deg);
+    }
+    html body.login-design-visible::after {
+      inset: 4% -13% auto auto;
+      transform: rotate(16deg);
+    }
+  }
+  @media screen and (max-width: 600px) {
+    html body.login-design-visible::before { left: -112px; top: 43%; opacity: .55; }
+    html body.login-design-visible::after { right: -112px; top: 9%; opacity: .5; }
+  }
+  @media (forced-colors: active) {
+    html body.login-design-visible::before,
+    html body.login-design-visible::after { display: none; }
+  }
+</style>
 </head>
 <body>
 
@@ -2136,7 +2180,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.14';
+    const APP_RELEASE_VERSION = '2026.12.11.15';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7754,16 +7798,6 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
 
 <style id="login-cash-flow-theme">
   html body.login-design-visible {
-    background-color: #f3f8f7;
-    background-image:
-      radial-gradient(ellipse at 50% 23%, #ffffffeb 8%, #ffffffe3 24%, #ffffff00 62%),
-      radial-gradient(ellipse 69% 74% at -10% 12%, #cae8ddbb, #cae8dd00 78%),
-      radial-gradient(ellipse 78% 70% at 108% 92%, #cddff3bf, #cddff300 80%),
-      repeating-linear-gradient(0deg, #578f840e 0 1px, transparent 1px 32px),
-      repeating-linear-gradient(90deg, #578f840c 0 1px, transparent 1px 100%),
-      linear-gradient(155deg, #f4faf7, #f8fafb 51%, #edf4f8);
-    background-size: auto, auto, auto, auto, clamp(64px, 13vw, 176px) 100%, auto;
-    background-position: center;
     padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left)) !important;
   }
