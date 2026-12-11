@@ -955,17 +955,21 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     46%, 54% { left: 87.5%; opacity: 1; transform: translate(-50%, -95%); }
     49%, 51% { left: 87.5%; opacity: 0; transform: translate(-50%, 24px) rotate(14deg) scale(.48); }
   }
-  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon {
+  #loginCashFlow .cash-stage:is(:nth-of-type(3), :nth-of-type(4)) .cash-icon {
     position: relative;
     animation: loginCashCelebrate var(--cash-cycle) ease-in-out infinite;
   }
-  #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after {
+  #loginCashFlow .cash-stage:is(:nth-of-type(3), :nth-of-type(4)) .cash-icon::after {
     content: '✦  ✧';
     position: absolute;
     inset: -13px -10px auto;
     color: #b37b22;
     opacity: 0;
     animation: loginCashSparkle var(--cash-cycle) ease-out infinite;
+  }
+  #loginCashFlow .cash-stage:nth-of-type(3) .cash-icon,
+  #loginCashFlow .cash-stage:nth-of-type(3) .cash-icon::after {
+    animation-delay: calc(var(--cash-cycle) * .14);
   }
   @keyframes loginCashCelebrate {
     0%, 51.7%, 56%, 100% { transform: none; }
@@ -978,8 +982,8 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     55.5% { opacity: 0; transform: translateY(-8px) scale(1.1); }
   }
   @media (prefers-reduced-motion: reduce) {
-    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon,
-    #loginCashFlow .cash-stage:nth-of-type(4) .cash-icon::after { animation: none; }
+    #loginCashFlow .cash-stage:is(:nth-of-type(3), :nth-of-type(4)) .cash-icon,
+    #loginCashFlow .cash-stage:is(:nth-of-type(3), :nth-of-type(4)) .cash-icon::after { animation: none; }
     #loginCashFlow .cash-token { animation: none; transform: translate(-50%, -95%); }
     #loginCashFlow .cash-note { left: 62.5%; }
   }
@@ -2166,7 +2170,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.22';
+    const APP_RELEASE_VERSION = '2026.12.11.23';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7815,7 +7819,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
   html body.login-design-visible #loginSection .login-field > input {
     font-size: 16px !important;
     background: linear-gradient(150deg, #ffffffd1, #f0faf85c 54%, #cfe9e469) !important;
-    border: 1px solid #7aa69a !important;
+    border: 1px solid #6f9c9066 !important;
     box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #60958724, 0 4px 12px #23473e18 !important;
     color: #173c32;
     -webkit-backdrop-filter: blur(8px);
@@ -7843,7 +7847,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     margin-inline: auto !important;
     background: transparent !important;
     box-shadow: none !important;
-    border: 1px solid #568975 !important;
+    border: 1px solid #56897580 !important;
     color: #174837 !important;
   }
   html body.login-design-visible #loginSection #loginBtn:is(:hover, :focus-visible):not(:disabled) {
