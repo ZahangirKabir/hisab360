@@ -2166,7 +2166,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.17';
+    const APP_RELEASE_VERSION = '2026.12.11.18';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7791,18 +7791,16 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     width: min(100%, 390px) !important;
     max-width: 100% !important;
     margin: 0 auto 10px !important;
-    --login-control-width: 290px;
+    --login-control-width: 260px;
     padding: clamp(12px, 4vw, 28px) clamp(12px, 4vw, 24px) 16px !important;
-    background: linear-gradient(145deg, #ffffff70, #f4fbfa26 54%, #d7eaf83d) !important;
-    border: 1px solid #ffffffd1 !important;
-    border-radius: clamp(16px, 5vw, 24px) !important;
-    box-shadow: inset 0 1px 0 #fff, 0 12px 34px #315a651a !important;
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
   html body.login-design-visible #loginSection .login-field {
-    width: min(100%, var(--login-control-width));
-    margin-inline: auto;
+    width: 100% !important;
+    max-width: var(--login-control-width) !important;
+    margin: 0 auto 16px !important;
   }
   html body.login-design-visible #loginSection .login-field > input {
     font-size: 16px !important;
@@ -7810,6 +7808,8 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
     border: 1px solid #7aa69a !important;
     box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #60958724, 0 4px 12px #23473e18 !important;
     color: #173c32;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
   }
   html body.login-design-visible #loginSection .login-field > input::placeholder {
     color: #4d685f;
@@ -7851,7 +7851,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
       margin-bottom: 8px !important;
     }
     html body.login-design-visible #loginSection .login-field {
-      margin-bottom: 8px;
+      margin-bottom: 8px !important;
     }
     html body.login-design-visible #loginSection #loginBtn {
       margin-top: 10px !important;
