@@ -2031,7 +2031,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.11';
+    const APP_RELEASE_VERSION = '2026.12.11.12';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7649,13 +7649,15 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
 
 <style id="login-cash-flow-theme">
   html body.login-design-visible {
-    background-color: #edf5f2;
+    background-color: #f3f8f7;
     background-image:
-      radial-gradient(ellipse at 50% 26%, #fbfdfc 6%, #fbfdfcfa 29%, #fbfdfc00 74%),
-      repeating-linear-gradient(0deg, #306c641c 0 1px, transparent 1px 27px),
-      repeating-linear-gradient(90deg, #306c6424 0 1px, transparent 1px 100%),
-      linear-gradient(125deg, #d0e9df 0%, #eff7f2 44%, #dce7f5 100%);
-    background-size: auto, auto, clamp(58px, 12vw, 176px) 100%, auto;
+      radial-gradient(ellipse at 50% 23%, #ffffffeb 8%, #ffffffe3 24%, #ffffff00 62%),
+      radial-gradient(ellipse 69% 74% at -10% 12%, #cae8ddbb, #cae8dd00 78%),
+      radial-gradient(ellipse 78% 70% at 108% 92%, #cddff3bf, #cddff300 80%),
+      repeating-linear-gradient(0deg, #578f840e 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, #578f840c 0 1px, transparent 1px 100%),
+      linear-gradient(155deg, #f4faf7, #f8fafb 51%, #edf4f8);
+    background-size: auto, auto, auto, auto, clamp(64px, 13vw, 176px) 100%, auto;
     background-position: center;
     padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left)) !important;
