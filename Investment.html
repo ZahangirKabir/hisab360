@@ -1,5 +1,5 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2026.12.09.1">
+<meta name="investment-release-version" content="2026.12.12.1">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1410,7 +1410,22 @@ function expenseReportPage(key){const box=card(key==='pettyTypeReport'?'Monthly 
  if(reportHeader){reportHeader.querySelector('.petty-header-filters')?.remove();controls.classList.add('petty-header-filters');reportHeader.append(controls);box.classList.add('petty-filter-in-heading');}else box.append(controls);
  listBox();}
 function expenseReportTable(container,rows,title){container.classList.add('expense-report-block');reportActions(container,title);const heading=node('div');heading.className='expense-report-title';heading.append(node('h2','M/S. Mostafa'),node('p',title));container.append(heading);const table=node('table'),head=node('thead'),tr=node('tr');['Date','Expense Purpose / Details','Bank','Amount','Expense Type','Edit'].forEach(label=>tr.append(node('th',label)));head.append(tr);table.append(head);const body=node('tbody');rows.forEach(x=>{const row=node('tr');[x.date,x.note,x.bankName||'—',''+money(x.amount),x.expenseType].forEach(value=>row.append(node('td',value)));const cell=node('td'),edit=node('button','Edit');edit.type='button';edit.className='add-row';edit.onclick=()=>window.investmentEditReport('investmentEntries',x.sourceRecord);cell.append(edit);row.append(cell);body.append(row);});if(!rows.length){const row=node('tr'),cell=node('td','এই মাসে কোনো খরচ নেই।');cell.colSpan=6;row.append(cell);body.append(row);}table.append(body);const foot=node('tfoot'),total=node('tr'),label=node('th','Total Amount');label.colSpan=3;total.append(label,node('th',''+money(rows.reduce((n,x)=>n+Math.round(x.amount*100),0)/100)),node('th',''),node('th',''));foot.append(total);table.append(foot);container.append(table);}
-function pettyReportBalances(entries,through,byExpenseDate=false){const rows=pettyBalanceRows(entries,byExpenseDate).filter(x=>x.date<=through),expense=expenseRows(entries,through.slice(0,7),'',byExpenseDate).filter(x=>x.date<=through&&!x.bankPaid).reduce((n,x)=>n+Math.round(x.amount*100),0)/100,net=rows.at(-1)?.balance||0;return {pettyCashAmount:Math.round((net+expense)*100)/100,expense,net};}
+function pettyReportBalances(entries,through,byExpenseDate=false){
+ const rows=pettyBalanceRows(entries,byExpenseDate).filter(row=>row.date<=through);
+ const expenses=expenseRows(entries,through.slice(0,7),'',byExpenseDate).filter(row=>row.date<=through);
+ let totalExpenseCents=0, cashExpenseCents=0;
+ for(const row of expenses){
+   const cents=Math.round(row.amount*100);
+   totalExpenseCents+=cents;
+   if(!row.bankPaid)cashExpenseCents+=cents;
+ }
+ const net=rows.at(-1)?.balance||0;
+ return {
+   pettyCashAmount:(Math.round(net*100)+cashExpenseCents)/100,
+   expense:totalExpenseCents/100,
+   net
+ };
+}
 window.investmentPettyReportBalances=pettyReportBalances;
 
 window.investmentIncomeMonthVisible=(entries,month,explicit=false)=>explicit||!entries?.[month+'_pettyMonthClosing'];
