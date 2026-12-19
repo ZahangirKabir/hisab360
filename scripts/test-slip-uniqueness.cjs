@@ -4,7 +4,7 @@ const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-test
 require('../assets/hisab360-protected-writes.js');require('../ledger.js');
 const {collect}=require('./rollout-slip-uniqueness.cjs'),{create,slipClaimPaths}=globalThis.Hisab360ProtectedWrites;
 const dir=process.env.RUNNER_TEMP,read=p=>JSON.parse(fs.readFileSync(path.join(dir,p))),hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const adapt=db=>({ref(p=''){const r=ref(db,p);return {key:r.key,get:()=>get(r),once:()=>get(r),update:v=>update(r,v),set:v=>set(r,v),transaction:()=>{throw Error('Unexpected raw transaction');}};}});
+const adapt=db=>({ref(p=''){const r=p?ref(db,p):ref(db);return {key:r.key,get:()=>get(r),once:()=>get(r),update:v=>update(r,v),set:v=>set(r,v),transaction:()=>{throw Error('Unexpected raw transaction');}};}});
 let count=0;function pass(label){count++;console.log('PASS '+label);}
 const prior='2026-11-11',next='2026-11-12',old={bankName:'City Bank',transactionId:'LEGACY001',img:'rtdb:'+'a'.repeat(64),depositDate:prior,amt:100,requestKey:'801_'+prior+'_historical'};
 const idKey='801_'+prior+'_historical',legacy={date:prior,userId:'801',requests:{[idKey]:{date:prior,userId:'801',status:'rejected',slips:[old]}}};

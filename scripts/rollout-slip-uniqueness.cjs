@@ -30,7 +30,8 @@ async function main(){
  const base='https://collection-app-479e0-default-rtdb.firebaseio.com',token=await accessToken(account),headers={Authorization:'Bearer '+token},get=p=>requestJSON(base+'/'+p+'.json',{headers}),put=(p,v)=>requestJSON(base+'/'+p+'.json',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(v)}),patch=(v)=>requestJSON(base+'/.json',{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(v)});
  const current=await get('.settings/rules');
  if(mode==='prepare'){
-  if(current.rules?.slipUnique)throw Error('Duplicate Rules already exist; inspect before rerunning.');
+  if(current.rules?.slipUnique){if(await get('appConfig/slipUniquenessVersion')!==1)throw Error('Duplicate Rules already exist but config is inconsistent; inspect before rerunning.');fs.appendFileSync(process.env.GITHUB_OUTPUT,'skip=true\n');console.log('Global duplicate rules already active; no migration required.');return;}
+  fs.appendFileSync(process.env.GITHUB_OUTPUT,'skip=false\n');
   fs.writeFileSync(path.join(dir,'slip-rules-original.json'),JSON.stringify(current),{mode:0o600});
   for(const phase of ['freeze','enforce'])fs.writeFileSync(path.join(dir,'slip-rules-'+phase+'.json'),JSON.stringify(build(current,phase)),{mode:0o600});
   fs.writeFileSync('firebase.slip-test.json',JSON.stringify({database:{rules:path.join(dir,'slip-rules-enforce.json')},emulators:{database:{port:9000},ui:{enabled:false}}}));
