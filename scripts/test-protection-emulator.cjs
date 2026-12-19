@@ -34,6 +34,32 @@ const adapt=db=>({ref(path=''){const r=path?ref(db,path):ref(db);return {key:r.k
  await assert.rejects(ledger.database.ref('bankSlipRequests/801_2026-11-12_duplicate').transaction(()=>({userId:'801',date:'2026-11-12',status:'pending',slips:[slip]})),/আগে জমা/);pass('duplicate slip rejection survives protected writer integration');
  await protectedDB.ref('bankTrackerEntries/new_entry').transaction(current=>current===null?{...bank,note:'new entry'}:undefined);pass('new Bank entry saves with history');
  await protectedDB.ref('investmentEntries/2026-11-12_company').transaction(current=>current===null?{...capital,date:'2026-11-12'}:undefined);pass('new Working Capital record saves with history');
+ // Isolated login test: exercise identical root multipath writes under the deployed Rules.
+ const authCred='login-test-credential',authDevice='login-test-device',blockedDevice='login-test-blocked',otherCred='login-test-other';
+ const sessionExpiry=Date.now()+3600000;
+ await environment.withSecurityRulesDisabled(async c=>update(ref(c.database()),{
+  ['accountMeta/'+authCred]:{enabled:true,role:'dso',userId:'801'},
+  ['accountMeta/'+otherCred]:{enabled:true,role:'dso',userId:'802'},
+  ['deviceAccess/'+authDevice]:{status:'approved',userId:'801',credentialUid:authCred},
+  ['deviceAccess/'+blockedDevice]:{status:'blocked',userId:'801',credentialUid:authCred}
+ }));
+ const credentialDb=environment.authenticatedContext(authCred,{firebase:{sign_in_provider:'password'}}).database();
+ const sessionPatch=device=>({['deviceSessions/'+device]:{active:true,credentialUid:authCred,expiresAt:sessionExpiry},['accountSessions/'+authCred]:{deviceUid:device,credentialUid:authCred,userId:'801',expiresAt:sessionExpiry,updatedAt:{'.sv':'timestamp'}}});
+ const {createMockUserToken}=require('@firebase/util');
+ const mockToken=createMockUserToken({sub:authCred,user_id:authCred,firebase:{sign_in_provider:'password'}},'demo-hisab360-protection');
+ const sessionUrl=new URL('http://127.0.0.1:9000/.json');sessionUrl.searchParams.set('ns','demo-hisab360-protection');sessionUrl.searchParams.set('auth',mockToken);
+ const rest=await fetch(sessionUrl,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(sessionPatch(authDevice))});
+ assert.equal(rest.status,200,'REST multipath session write must be allowed');
+ const rejectedRest=await fetch(sessionUrl,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(sessionPatch(blockedDevice))});
+ assert([401,403].includes(rejectedRest.status),'REST must reject blocked device');
+ await environment.withSecurityRulesDisabled(async c=>{const d=c.database();assert.equal((await get(ref(d,'deviceSessions/'+authDevice))).val().active,true);assert.equal((await get(ref(d,'accountSessions/'+authCred))).val().deviceUid,authDevice);});
+ pass('credential writes both approved device and account session atomically');
+ await assertFails(update(ref(credentialDb),sessionPatch(blockedDevice)));
+ await environment.withSecurityRulesDisabled(async c=>{const d=c.database();assert.equal((await get(ref(d,'deviceSessions/'+blockedDevice))).exists(),false);assert.equal((await get(ref(d,'accountSessions/'+authCred))).val().deviceUid,authDevice);});
+ pass('blocked-device multipath write rejected in full; previous session stays intact');
+ const other=environment.authenticatedContext(otherCred,{firebase:{sign_in_provider:'password'}}).database();
+ await assertFails(update(ref(other),sessionPatch(authDevice)));pass('different credential cannot claim another account or device');
+ await assertFails(update(ref(credentialDb),{...sessionPatch(authDevice),['ledgerAccounts/2026-11-11_801/report/cashDeposit']:999}));pass('root session patch grants no financial-data write');
  const anonymous=environment.unauthenticatedContext().database();await assertFails(get(ref(anonymous,'financialHistory')));await assertFails(get(ref(anonymous,'bankTrackerEntries')));pass('public access remains denied');
  fs.writeFileSync(process.env.RUNNER_TEMP+'/protection-test-result.json',JSON.stringify({passed:count,rulesFingerprint:fs.readFileSync(process.env.RUNNER_TEMP+'/rules-fingerprint.txt','utf8'),candidateRulesHash:crypto.createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/protected-rules.json','utf8')))).digest('hex'),productionChanged:false},null,2));
  }finally{await environment.cleanup();}

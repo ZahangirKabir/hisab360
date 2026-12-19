@@ -1720,7 +1720,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(connected.val()!==true){const error=Error('Firebase connection interrupted');error.code='portal/database-offline';throw error;}
       return snapshot.val();
     }
-    async function writeLoginREST(app,path,data){
+    async function writeLoginREST(app,path,data,method='PUT'){
       const user=app.auth().currentUser;
       if(!user){const error=Error('আবার Login করুন।');error.code='portal/session-changed';throw error;}
       for(let attempt=0;attempt<2;attempt++){
@@ -1730,7 +1730,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
           if(app.auth().currentUser?.uid!==user.uid){const error=Error('Login session পরিবর্তিত হয়েছে। আবার Login করুন।');error.code='portal/session-changed';throw error;}
           const controller=new AbortController();timer=setTimeout(()=>controller.abort(),12000);
           const url=new URL(path+'.json',firebaseConfig.databaseURL+'/');url.searchParams.set('auth',token);
-          const response=await fetch(url.href,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',credentials:'omit',signal:controller.signal});
+          const response=await fetch(url.href,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',credentials:'omit',signal:controller.signal});
           if(response.status===401&&attempt===0)continue;
           if(!response.ok){const error=Error('Login তথ্য সেভ হয়নি (HTTP '+response.status+')। Admin-কে জানান।');error.code='portal/session-write';error.httpStatus=response.status;throw error;}
           return await response.json();
@@ -1946,6 +1946,13 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       }catch(error){const wait=isWrongLogin(error)&&busy&&!accountVerified?recordWrongLogin(id):'';status.textContent=wait||(error.code?.startsWith('auth/')?'User ID, Password অথবা recovery file সঠিক নয়।':error.message||'পুনরুদ্ধার হয়নি। আবার চেষ্টা করুন।');}
       finally{input.value='';if(busy){loginInProgress=false;deviceRecoveryBusy=false;button.disabled=false;updateReleaseGate();}}
     }
+    function ensurePortalDevicePersistence(auth){
+      if(!devicePersistenceReady.has(auth)){
+        const ready=auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(error=>{devicePersistenceReady.delete(auth);throw error;});
+        devicePersistenceReady.set(auth,ready);
+      }
+      return devicePersistenceReady.get(auth);
+    }
     function prepareDeviceApp(id){
       const key=String(id).trim().toLowerCase();
       if(devicePreparationTasks.has(key))return devicePreparationTasks.get(key).then(app=>{if(isPortalDeviceIdentity(app.auth().currentUser))return app;devicePreparationTasks.delete(key);return prepareDeviceApp(id);});
@@ -1954,11 +1961,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         let app=firebase.apps.find(a=>a.name===name);if(!app)app=firebase.initializeApp(firebaseConfig,name);
         const auth=app.auth();
         await authReady(auth);
-        if(!devicePersistenceReady.has(auth)){
-          const ready=auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(error=>{devicePersistenceReady.delete(auth);throw error;});
-          devicePersistenceReady.set(auth,ready);
-        }
-        await devicePersistenceReady.get(auth);
+        await ensurePortalDevicePersistence(auth);
         const restored=auth.currentUser||await authReady(auth);
         let remembered='';try{remembered=localStorage.getItem('collectionDeviceUid:'+key)||'';}catch{}
         if(!restored&&remembered){
@@ -2003,7 +2006,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         // reads, anonymous sign-in, approval, or session writes at this stage.
         authReady(app.auth()).then(user=>{
           if(!isPortalDeviceIdentity(user)||app.auth().currentUser?.uid!==user.uid){prewarmedDeviceConnections.delete(app);return;}
-          return waitLoginDatabase(app,3500);
+          return Promise.all([ensurePortalDevicePersistence(app.auth()),waitLoginDatabase(app,3500)]);
         }).catch(()=>prewarmedDeviceConnections.delete(app));
       }catch(_){}
     }
@@ -2046,16 +2049,32 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       check.catch(()=>{});
       return {credentialUid,epoch:credentialActionEpoch,check};
     }
-    async function claimPortalAccountDevice(id,app,credentialUid,expiresAt,permissionCheck=null){
-      portalAccountDeviceEnforced=false;if(id==='admin')return;
+    async function claimPortalAccountDevice(id,app,credentialUid,expiresAt,permissionCheck=null,trace=null){
+      portalAccountDeviceEnforced=false;
+      const uid=app.auth().currentUser?.uid,epoch=credentialActionEpoch;
+      const ensureIdentity=()=>{if(!uid||app.auth().currentUser?.uid!==uid||credentialAuth.currentUser?.uid!==credentialUid||credentialActionEpoch!==epoch)throw Error('আবার Login করুন।');};
+      ensureIdentity();
+      const devicePath='deviceSessions/'+uid,session={active:true,credentialUid,expiresAt};
       const path='accountSessions/'+credentialUid;
-      try{await (permissionCheck||readLoginREST(credentialApp,path));}catch(error){
-        if(loginPermissionError(error)){console.warn('Single-device Firebase Rules need publishing.');return;}
-        throw error;
+      let enforce=id!=='admin';
+      if(enforce)try{await (permissionCheck||readLoginREST(credentialApp,path));}catch(error){
+        if(loginPermissionError(error)){console.warn('Single-device Firebase Rules need publishing.');enforce=false;}
+        else throw error;
       }
-      const uid=app.auth().currentUser?.uid;if(!uid)throw Error('আবার Login করুন।');
-      await writeLoginServer(credentialApp,path,{deviceUid:uid,credentialUid,userId:id,expiresAt,updatedAt:firebase.database.ServerValue.TIMESTAMP});
-      const saved=await readLoginREST(credentialApp,path);
+      ensureIdentity();
+      if(!enforce){
+        await timedLoginStep(trace,'নিরাপদ সেশন',()=>writeLoginServer(credentialApp,devicePath,session));
+        return;
+      }
+      // These two narrowly scoped writes are independent under the existing Rules.
+      // Commit BOTH or neither; do not retry as separate writes after a rejection.
+      await timedLoginStep(trace,'নিরাপদ সেশন',()=>writeLoginREST(credentialApp,'',{
+        [devicePath]:session,
+        [path]:{deviceUid:uid,credentialUid,userId:id,expiresAt,updatedAt:firebase.database.ServerValue.TIMESTAMP}
+      },'PATCH'));
+      ensureIdentity();
+      const saved=await timedLoginStep(trace,'সেশনের পরিচয়',()=>readLoginREST(credentialApp,path));
+      ensureIdentity();
       if(saved?.deviceUid!==uid){const error=Error('এই ID অন্য ডিভাইসে Login হয়েছে। আবার Login করুন।');error.code='portal/account-device';throw error;}
       portalAccountDeviceEnforced=true;
     }
@@ -2103,8 +2122,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       }
       await portalSessionCloseTask;
       const sessionExpiresAt=Math.floor(sessionServerNow()+23*3600000);
-      await timedLoginStep(prepared.trace,'নিরাপদ সেশন',()=>writeLoginServer(credentialApp,'deviceSessions/'+uid,{active:true,credentialUid,expiresAt:sessionExpiresAt}));
-      await timedLoginStep(prepared.trace,'সেশনের পরিচয়',()=>claimPortalAccountDevice(id,app,credentialUid,sessionExpiresAt,accountPermissionCheck));
+      await claimPortalAccountDevice(id,app,credentialUid,sessionExpiresAt,accountPermissionCheck,prepared.trace);
       return access;
     }
     function watchDevicePermission(id){
@@ -2204,7 +2222,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.19.4';
+    const APP_RELEASE_VERSION = '2026.12.19.5';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
