@@ -109,7 +109,7 @@ function create(raw,options={}){
     }else{
      if(next===null)throw Error('ডেটা মোছার ব্যবস্থা বন্ধ আছে।');else{
       if(String(next.userId)!==userId||next.date!==date)throw Error('স্লিপের DSO/তারিখ মেলেনি।');
-      if(!old&&next.status!=='rejected'&&Object.values(a.requests||{}).some(r=>r.status!=='rejected'&&(r.slips||[]).some(s=>(next.slips||[]).some(t=>same(s,t)))))throw Error('এই ছবি বা Transaction ID আগে জমা হয়েছে।');
+      if(!old){const incoming=next.slips||[];const validDate=value=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||value>today())return false;const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;};if(!incoming.length||incoming.some(s=>!identity(s)||!s.img||!validDate(s.depositDate)))throw Error('প্রতিটি Bank Slip-এর ছবি, সঠিক Deposit Date ও Transaction ID বাধ্যতামূলক।');if(incoming.some((s,i)=>incoming.slice(0,i).some(t=>same(s,t)))||Object.values(a.requests||{}).some(r=>(r.slips||[]).some(s=>incoming.some(t=>same(s,t))))||(a.report?.slips||[]).some(s=>incoming.some(t=>same(s,t))))throw Error('এই ছবি বা Transaction ID আগে জমা হয়েছে।');}
       next.slips=(next.slips||[]).map(s=>({...s,requestKey:key}));next.amount=next.slips.reduce((n,s)=>n+cents(s.amt??s.amount),0)/100;a.requests[key]=next;
      }
      sync(a);if(a.report)a.report.approvalStatus='pending';

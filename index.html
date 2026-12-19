@@ -1663,7 +1663,7 @@ function create(raw,options={}){
     }else{
      if(next===null)throw Error('ডেটা মোছার ব্যবস্থা বন্ধ আছে।');else{
       if(String(next.userId)!==userId||next.date!==date)throw Error('স্লিপের DSO/তারিখ মেলেনি।');
-      if(!old&&next.status!=='rejected'&&Object.values(a.requests||{}).some(r=>r.status!=='rejected'&&(r.slips||[]).some(s=>(next.slips||[]).some(t=>same(s,t)))))throw Error('এই ছবি বা Transaction ID আগে জমা হয়েছে।');
+      if(!old){const incoming=next.slips||[];const validDate=value=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||value>today())return false;const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;};if(!incoming.length||incoming.some(s=>!identity(s)||!s.img||!validDate(s.depositDate)))throw Error('প্রতিটি Bank Slip-এর ছবি, সঠিক Deposit Date ও Transaction ID বাধ্যতামূলক।');if(incoming.some((s,i)=>incoming.slice(0,i).some(t=>same(s,t)))||Object.values(a.requests||{}).some(r=>(r.slips||[]).some(s=>incoming.some(t=>same(s,t))))||(a.report?.slips||[]).some(s=>incoming.some(t=>same(s,t))))throw Error('এই ছবি বা Transaction ID আগে জমা হয়েছে।');}
       next.slips=(next.slips||[]).map(s=>({...s,requestKey:key}));next.amount=next.slips.reduce((n,s)=>n+cents(s.amt??s.amount),0)/100;a.requests[key]=next;
      }
      sync(a);if(a.report)a.report.approvalStatus='pending';
@@ -2170,7 +2170,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.11.23';
+    const APP_RELEASE_VERSION = '2026.12.19.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3028,7 +3028,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
 
           <div class="slip-field">
             <label class="slip-field-label">📅 Deposit Date</label>
-            <input type="date" class="slip-date-input" id="slipDate_${slipCounter}" readonly autocomplete="off" onkeydown="return false" onpaste="return false" ondrop="return false" onchange="validateSlipManual(${slipCounter})">
+            <input type="date" class="slip-date-input" id="slipDate_${slipCounter}" readonly autocomplete="off" onkeydown="return !this.readOnly" onpaste="return !this.readOnly" ondrop="return !this.readOnly" onchange="validateSlipManual(${slipCounter})">
           </div>
 
           <div class="slip-field">
@@ -3036,8 +3036,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
             <input type="text" placeholder=" Amount" class="amt-field slip-amt-val" id="slipAmt_${slipCounter}" readonly inputmode="decimal" oninput="handleAmountInput(this); recalculateBankDepositFromSlips(); validateSlipManual(${slipCounter});">
           </div>
           <div class="slip-field">
-            <label class="slip-field-label">🔖 Transaction ID</label>
-            <input type="text" class="slip-transaction-id" maxlength="48" autocomplete="off" aria-label="Transaction ID">
+            <label class="slip-field-label">🔖 Transaction ID *</label>
+            <input type="text" class="slip-transaction-id" maxlength="48" autocomplete="off" aria-label="Transaction ID" required oninput="validateFormAndSubmitBtn()" placeholder="Required">
           </div>
 
           <input type="hidden" id="slipOcrAmt_${slipCounter}" class="slip-ocr-val" value="0">
@@ -3413,7 +3413,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
           if(!normalizeOCRDate(row.querySelector('.slip-date-input')?.value))throw new Error('Deposit Date নির্বাচন করুন।');
           const rawId=row.querySelector('.slip-transaction-id')?.value.trim()||'';
           const transactionId=normalizeSlipTransactionId(rawId);
-          if(rawId&&!transactionId)throw new Error('Transaction ID-তে অন্তত ৬ অক্ষর এবং একটি সংখ্যা দিন।');
+          if(!transactionId)throw new Error('Bank Slip Submit করতে ছবির সঠিক Transaction ID বাধ্যতামূলক (অন্তত ৬ অক্ষর ও একটি সংখ্যা)।');
           return {row,file,image,slip:{amt:amount,bankName:row.querySelector('.slip-bank-name').value,
             accountNumber:row.querySelector('.slip-account-number').value,accountName:row.querySelector('.slip-account-name')?.value||'',
             depositDate:row.querySelector('.slip-date-input')?.value||'',transactionId,accountVerification:row.dataset.accountVerification||'ocr'}};
@@ -3437,14 +3437,13 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         for(const slip of slips)slip.img=await portalLedger.putImage(slip.img);
         if(new Set(fingerprints).size!==fingerprints.length || slips.some((slip,i)=>slips.slice(0,i).some(other=>sameSlipTransaction(slip,other))))
           throw new Error('একই ছবি বা একই Transaction ID দুইবার নির্বাচন করা হয়েছে।');
-        const previous=Object.values(existingRequests).filter(request=>request?.status!=='rejected');
+        const previous=Object.values(existingRequests).filter(Boolean);
         if(slips.some(slip=>previous.some(request=>(request.slips||[]).some(old=>slip.img===old.img || (request.date===date&&sameSlipTransaction(slip,old))))))
           throw new Error('এই ছবি বা আজকের একই ব্যাংকের এই Transaction ID আগে Submit হয়েছে।');
         const identities=slips.map((slip,i)=>slip.transactionId?'ID:'+slip.bankName.toUpperCase()+':'+slip.transactionId:'IMAGE:'+fingerprints[i]);
         const hash=await slipFingerprint(user+'|'+date+'|'+identities.sort().join('|'));
         const baseKey=user+'_'+date+'_'+hash;
-        const rejected=existingRequests[baseKey]?.status==='rejected';
-        const requestRef=database.ref('bankSlipRequests/'+(rejected?baseKey+'_retry_'+Date.now().toString(36):baseKey));
+        const requestRef=database.ref('bankSlipRequests/'+baseKey);
         slips.forEach(slip=>slip.requestKey=requestRef.key);
         const amount=roundMoney(slips.reduce((sum,slip)=>sum+slip.amt,0));
         if(!sessionValid())throw new Error('Login অথবা নির্বাচিত DSO পরিবর্তিত হয়েছে।');
@@ -4380,70 +4379,35 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       return complete;
     }
 
-    function normalizeOCRDate(raw) {
-      if (!raw) return "";
-      let x = String(raw)
-        .replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c))
-        .replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c))
-        .replace(/[Oo]/g,"0")
-        .replace(/[Il]/g,"1")
-        .replace(/[–—−]/g,"-")
-        .replace(/[|]/g," ")
-        .replace(/\s+/g," ")
-        .trim();
-
-      const valid=(y,mo,d)=>{
-        y=Number(y); mo=Number(mo); d=Number(d);
-        if(y<2000||y>2099||mo<1||mo>12||d<1||d>31) return "";
-        const dt=new Date(y,mo-1,d);
-        return (dt.getFullYear()===y && dt.getMonth()===mo-1 && dt.getDate()===d)
-          ? `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}` : "";
-      };
-
-      let m=x.match(/\b(20\d{2})\s*[-\/.\s]\s*(\d{1,2})\s*[-\/.\s]\s*(\d{1,2})\b/);
-      if(m){ const v=valid(m[1],m[2],m[3]); if(v) return v; }
-
-      m=x.match(/\b(\d{1,2})\s*[-\/.\s]\s*(\d{1,2})\s*[-\/.\s]\s*(20\d{2}|\d{2})\b/);
-      if(m){ const y=m[3].length===2?2000+Number(m[3]):Number(m[3]); const v=valid(y,m[2],m[1]); if(v) return v; }
-
-      // Compact OCR dates: DDMMYYYY / YYYYMMDD.
-      m=x.match(/\b(20\d{2})(\d{2})(\d{2})\b/);
-      if(m){ const v=valid(m[1],m[2],m[3]); if(v) return v; }
-      m=x.match(/\b(\d{2})(\d{2})(20\d{2})\b/);
-      if(m){ const v=valid(m[3],m[2],m[1]); if(v) return v; }
-
-      const months={
-        jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,
-        jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,
-        oct:10,october:10,nov:11,november:11,dec:12,december:12,
-        "জানুয়ারি":1,"জানুয়ারি":1,"ফেব্রুয়ারি":2,"ফেব্রুয়ারি":2,"মার্চ":3,
-        "এপ্রিল":4,"মে":5,"জুন":6,"জুলাই":7,"আগস্ট":8,"সেপ্টেম্বর":9,
-        "অক্টোবর":10,"নভেম্বর":11,"ডিসেম্বর":12
-      };
-      const monthKeys=Object.keys(months).join("|");
-
-      m=x.toLowerCase().match(new RegExp("\\b(\\d{1,2})\\s*[-/.]?\\s*("+monthKeys+")\\s*[-/.]?\\s*(20\\d{2}|\\d{2})\\b","i"));
-      if(m){ const y=m[3].length===2?2000+Number(m[3]):Number(m[3]); const v=valid(y,months[m[2].toLowerCase()],m[1]); if(v) return v; }
-
-      m=x.toLowerCase().match(new RegExp("\\b("+monthKeys+")\\s*[-/.]?\\s*(\\d{1,2})\\s*[,\\-/.]?\\s*(20\\d{2}|\\d{2})\\b","i"));
-      if(m){ const y=m[3].length===2?2000+Number(m[3]):Number(m[3]); const v=valid(y,months[m[1].toLowerCase()],m[2]); if(v) return v; }
-
-      return "";
+    // Parse date-shaped tokens only: never corrupt month names or use an ID as a date.
+    function slipDateToday(){
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const v=k=>parts.find(p=>p.type===k).value;
+      return v('year')+'-'+v('month')+'-'+v('day');
     }
-
     function extractDateCandidatesFromText(text) {
-      const s=String(text||"")
-        .replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c))
-        .replace(/[–—−]/g,"-")
-        .replace(/[Oo]/g,"0")
-        .replace(/[Il]/g,"1")
-        .replace(/\s+/g," ");
-      const re=/(?:20\d{2}\s*[-\/.\s]\s*\d{1,2}\s*[-\/.\s]\s*\d{1,2}|\d{1,2}\s*[-\/.\s]\s*\d{1,2}\s*[-\/.\s]\s*(?:20\d{2}|\d{2})|\b20\d{6}\b|\b\d{4}(?:20\d{2})\b|\d{1,2}\s*[-/.]?\s*(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*[-/.]?\s*(?:20\d{2}|\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*[-/.]?\s*\d{1,2}\s*[, -/.]?\s*(?:20\d{2}|\d{2})|(?:জানুয়ারি|জানুয়ারি|ফেব্রুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)\s*[-/.]?\s*\d{1,2}\s*[, -/.]?\s*(?:20\d{2}|\d{2}))/gi;
-      const out=[]; let m;
-      while((m=re.exec(s))){ const d=normalizeOCRDate(m[0]); if(d&&!out.includes(d)) out.push(d); }
-      return out;
+      const s=String(text||'').normalize('NFC').replace(/[০-৯]/g,c=>String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/[–—−]/g,'-');
+      const months={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12,'জানুয়ারি':1,'জানুয়ারি':1,'ফেব্রুয়ারি':2,'ফেব্রুয়ারি':2,'মার্চ':3,'এপ্রিল':4,'মে':5,'জুন':6,'জুলাই':7,'আগস্ট':8,'সেপ্টেম্বর':9,'অক্টোবর':10,'নভেম্বর':11,'ডিসেম্বর':12};
+      const monthNames=Object.keys(months).sort((a,b)=>b.length-a.length).join('|');
+      const num='[0-9OoIl]{1,2}',year='(?:[2][0Oo][0-9OoIl]{2}|[0-9OoIl]{2})',fullYear='[2][0Oo][0-9OoIl]{2}',sep='(?:\\s*[-/.]\\s*|\\s+)';
+      const boundary='(^|[^\\p{L}\\p{N}])',end='(?![\\p{L}\\p{N}])',out=new Set();
+      const clean=x=>String(x).replace(/[Oo]/g,'0').replace(/[Il]/g,'1');
+      function add(y,m,d){y=clean(y);m=Number(clean(m));d=Number(clean(d));y=y.length===2?2000+Number(y):Number(y);if(y<2000||y>2099||m<1||m>12||d<1||d>31)return;const date=new Date(Date.UTC(y,m-1,d));if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return;const iso=date.toISOString().slice(0,10);if(iso<=slipDateToday())out.add(iso);}
+      const ranges=[];function scan(pattern,fn){for(const match of s.matchAll(new RegExp(boundary+pattern+end,'giu'))){const a=match.index+match[1].length,b=match.index+match[0].length;if(ranges.some(([x,y])=>a<y&&b>x))continue;ranges.push([a,b]);fn(match);}}
+      // Handle YYYY-MM-DD and Bangladeshi DD/MM/YYYY, then textual months.
+      scan('('+fullYear+')'+sep+'('+num+')'+sep+'('+num+')',m=>add(m[2],m[3],m[4]));
+      scan('('+num+')'+sep+'('+num+')'+sep+'('+year+')',m=>add(m[4],m[3],m[2]));
+      scan('('+num+')(?:st|nd|rd|th)?\\s*[-/.]?\\s*('+monthNames+')\\.?\\s*[,\\-/.]?\\s*('+year+')',m=>add(m[4],months[m[3].toLowerCase()],m[2]));
+      scan('('+monthNames+')\\.?\\s*[-/.]?\\s*('+num+')(?:st|nd|rd|th)?\\s*[,\\-/.]?\\s*('+year+')',m=>add(m[4],months[m[2].toLowerCase()],m[3]));
+      // Compact dates are accepted only when explicitly labelled as dates, or the entire input is a date.
+      const compact=String(s).trim().match(/^(?:(?:deposit\s*date|transaction\s*date|date|তারিখ)\s*[:#-]?\s*)?(\d{8})$/i);
+      if(compact&&!out.size){const v=compact[1];if(v.startsWith('20'))add(v.slice(0,4),v.slice(4,6),v.slice(6,8));else add(v.slice(4,8),v.slice(2,4),v.slice(0,2));}
+      return [...out];
     }
-
+    function normalizeOCRDate(raw){
+      const dates=extractDateCandidatesFromText(raw);
+      return dates.length===1?dates[0]:'';
+    }
     function extractDepositDateFromData(data) {
       if(!data) return "";
       const lines=Array.isArray(data.lines)?data.lines:[];
@@ -4485,53 +4449,35 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(!result)return '';
       const lines=String(result.text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       const scores=new Map();
-      const add=(date,weight)=>scores.set(date,(scores.get(date)||0)+weight);
+      const specific=/(?:deposit\s*date|date\s*of\s*deposit|transaction\s*(?:date|time)|trans\s*date|txn\s*date|date\s*(?:&|and|\/)\s*time|datetime|জমা(?:র)?\s*তারিখ|লেনদেনের\s*তারিখ)/i;
+      const irrelevant=/(?:print(?:ed|ing)?|generated|expiry|expiration|birth|statement|report|opening|closing|reference|tracking)\s*(?:date|time)|(?:transaction|reference|tracking)\s*(?:id|no|number)/i;
+      const add=(d,w)=>scores.set(d,Math.max(w,scores.get(d)||0));
       for(let i=0;i<lines.length;i++){
-        const specific=/(deposit\s*date|transaction\s*date|date\s*(?:&|and|\/)\s*time|datetime|জমা\s*তারিখ|লেনদেনের\s*তারিখ)/i.test(lines[i]);
-        const labelled=specific||/\bdate\b|তারিখ/i.test(lines[i]);
-        if(!labelled)continue;
-        const same=extractDateCandidatesFromText(lines[i]);
-        if(same.length){same.forEach(d=>add(d,specific?14:10));continue;}
-        for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){
-          const dates=extractDateCandidatesFromText(lines[j]);
-          if(dates.length){dates.forEach(d=>add(d,(specific?9:6)-(j-i-1)));break;}
-        }
+        if(irrelevant.test(lines[i])&&!specific.test(lines[i]))continue;
+        const strong=specific.test(lines[i]),generic=/(?:\bdate\b|তারিখ)/i.test(lines[i]);
+        if(!strong&&!generic)continue;
+        const direct=extractDateCandidatesFromText(lines[i]);
+        if(direct.length){direct.forEach(d=>add(d,strong?20:10));continue;}
+        const next=lines[i+1]||'';
+        if(next&&!irrelevant.test(next)&&!specific.test(next)&&!/\bdate\b|তারিখ/i.test(next))extractDateCandidatesFromText(next).forEach(d=>add(d,strong?18:8));
       }
       const ranked=[...scores].sort((a,b)=>b[1]-a[1]);
-      if(ranked.length && (!ranked[1]||ranked[0][1]>ranked[1][1]))return ranked[0][0];
-      if(ranked.length)return '';
-      return extractDepositDateFromData(result.data)||'';
+      if(ranked.length)return !ranked[1]||ranked[0][1]>ranked[1][1]?ranked[0][0]:'';
+      const spatial=extractDepositDateFromData(result.data);
+      if(spatial)return spatial;
+      return '';
     }
-
     function chooseConsensusDate(ocrResults) {
-      ocrResults=(ocrResults||[]).filter(result=>!result.accountOnly);
-      const scores={};
-      const today = new Date();
-      const todayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-      const add=(d,score)=>{
-        if(!d) return;
-        const ms = new Date(d+'T00:00:00').getTime();
-        // Reject clearly implausible operational dates, but allow historical slips.
-        if(!Number.isFinite(ms) || ms > todayMs + 366*86400000) return;
-        scores[d]=(scores[d]||0)+score;
-      };
-      (ocrResults||[]).forEach(r=>{
-        const labelled=extractDepositDate(r);
-        if(labelled) add(labelled, 8 + Math.max(0, Math.round((r.confidence||0)/25)));
-        extractDateCandidatesFromText(r?.text||'').forEach(d=>{
-          const lineMatch = String(r?.text||'').split(/\r?\n/).some(line =>
-            line.includes(d) && /(date|deposit|transaction|trans|value|posting|জমা|তারিখ)/i.test(line)
-          );
-          add(d, lineMatch ? 5 : 2);
-        });
-      });
-      const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
-      if(!ranked.length) return "";
-      if(!ranked[1]) return ranked[0][0];
-      if(ranked[0][1] >= ranked[1][1] + 3) return ranked[0][0];
-      // An ambiguous printed date must be checked by the user. Proximity to
-      // today is not evidence that this was the actual deposit date.
-      return "";
+      const reads=(ocrResults||[]).filter(r=>!r.accountOnly),labelled=new Set(),fallback=new Set();
+      for(const r of reads){
+        const d=extractDepositDate(r);if(d)labelled.add(d);
+        for(const line of String(r.text||'').split(/\r?\n/)){
+          if(/(?:reference|tracking|transaction|txn|trx)\s*(?:id|no|number)|(?:print(?:ed)?|generated|expiry|expiration|birth|statement|report)\s*date/i.test(line))continue;
+          extractDateCandidatesFromText(line).forEach(v=>fallback.add(v));
+        }
+      }
+      // Conflicting OCR reads require the operator to confirm the printed date.
+      return labelled.size===1?[...labelled][0]:labelled.size===0&&fallback.size===1?[...fallback][0]:'';
     }
 
     function zoomSlipInputImage(id) {
@@ -4775,7 +4721,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         // Submission safety: the actual slip image, bank and positive amount are required.
         // OCR account/date/status remain audit metadata; an OCR miss must never lock Submit.
         const hasImage = !!file || !!existingImg;
-        return hasImage && !!bank && amt > 0 && isApprovedSlipAccount(row) && !!normalizeOCRDate(date) && ['ocr_ready','verified_manual'].includes(status);
+        return hasImage && !!bank && amt > 0 && isApprovedSlipAccount(row) && !!normalizeOCRDate(date) && !!normalizeSlipTransactionId(row.querySelector('.slip-transaction-id')?.value) && ['ocr_ready','verified_manual'].includes(status);
       });
     }
 
@@ -4855,7 +4801,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       selectionMessage.textContent=selectionIssue?.message||'';selectionMessage.hidden=!selectionIssue;
       subBtn.disabled = isSubmittingData || bankSlipSubmitInProgress || !!selectionIssue || !(isCashValid && isBankValid && isDiffValid);
       const slipButton=document.getElementById('submitSlipBtn');
-      if(slipButton)slipButton.disabled=isSubmittingData||bankSlipSubmitInProgress;
+      if(slipButton){const active=[...document.querySelectorAll('#slipsContainer .slip-box-item')].filter(row=>row.querySelector('.slip-file-input')?.files?.[0]||row.dataset.existingImg||parseRawNumber(row.querySelector('.slip-amt-val')?.value));const valid=active.length>0&&active.every(row=>normalizeSlipTransactionId(row.querySelector('.slip-transaction-id')?.value)&&normalizeOCRDate(row.querySelector('.slip-date-input')?.value)&&['ocr_ready','verified_manual'].includes(row.querySelector('[id^="slipOcrStatus_"]')?.value));const ids=active.map(row=>String(row.querySelector('.slip-bank-name')?.value||'').trim().toUpperCase()+':'+normalizeSlipTransactionId(row.querySelector('.slip-transaction-id')?.value));slipButton.disabled=isSubmittingData||bankSlipSubmitInProgress||!valid||new Set(ids).size!==ids.length;slipButton.title=!valid?'Deposit Date ও Transaction ID যাচাই করুন।':new Set(ids).size!==ids.length?'Duplicate Transaction ID':'';}
       subBtn.title = diff !== 0 ? `Received - Return ব্যবধান ${formatBD(diff)}; হিসাব মিললে Submit চালু হবে` : '';
     }
 
