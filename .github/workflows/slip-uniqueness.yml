@@ -22,7 +22,7 @@ jobs:
   verify-and-rollout:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +52,40 @@ jobs:
       - name: Verify global duplicates, concurrency, and existing operations
         if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
         run: npx firebase emulators:exec --project demo-hisab360-slips --config firebase.slip-test.json --only database 'node scripts/test-slip-uniqueness.cjs'
+      - name: Create encrypted full backup before changing Rules
+        if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_SCOPE: full-rtdb
+          BACKUP_OUTPUT_DIR: ${{ runner.temp }}/slip-preflight-backup
+        run: node scripts/financial-backup.cjs
+      - name: Preserve pre-migration encrypted full backup
+        if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hisab360-slip-preflight-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/slip-preflight-backup/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Download encrypted backup for restore verification
+        if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
+        uses: actions/download-artifact@v4
+        with:
+          name: Hisab360-slip-preflight-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/slip-preflight-restore
+      - name: Verify stored backup restores independently
+        if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: node scripts/verify-backup-restore.cjs "$RUNNER_TEMP/slip-preflight-restore"
+      - name: Record successful full backup
+        if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          BACKUP_SCOPE: full-rtdb
+          BACKUP_RESULT: success
+        run: node scripts/record-backup-status.cjs
       - name: Backfill and enforce only after approved Pages release
         if: steps.target.outputs.run == 'true' && steps.prepare.outputs.skip == 'false'
         env:
