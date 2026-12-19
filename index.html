@@ -1775,14 +1775,16 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     }
     const loginTransportRecovery=new WeakSet();
     function loginPermissionError(error){return /permission.denied/i.test(String(error?.code||'')+' '+String(error?.message||''))||error?.httpStatus===401||error?.httpStatus===403;}
-    async function readLoginServer(app,path){
+    async function readLoginServer(app,path,fast=false){
       // Both transports authenticate with the same Firebase user and rules.
-      // Start HTTP shortly after the SDK, avoiding a serial 3.5+12 second wait.
+      // Critical login metadata starts both authenticated transports immediately.
+      // Background reads retain the normal SDK head start to limit traffic.
       return new Promise((resolve,reject)=>{
         let finished=false,failed=0,last,timer;
         const complete=value=>{if(finished)return;finished=true;clearTimeout(timer);resolve(value);};
         const fail=error=>{if(finished)return;last=error;if(loginPermissionError(error)){finished=true;clearTimeout(timer);reject(error);return;}if(++failed===2){finished=true;reject(last);}};
-        timer=setTimeout(()=>{if(!finished)readLoginREST(app,path).then(complete,fail);},250);
+        const http=()=>{if(!finished)readLoginREST(app,path).then(complete,fail);};
+        if(fast)http();else timer=setTimeout(http,250);
         readLoginSDK(app,path).then(complete,error=>{
           if(!loginPermissionError(error)&&!loginTransportRecovery.has(app)){
             loginTransportRecovery.add(app);retryLoginPolling(app).catch(()=>{});
@@ -1853,7 +1855,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     function accountEmail(id){return 'portal-'+String(id).toLowerCase()+'@collection-app-479e0.invalid';}
     async function getCredentialMeta(){
       const user=credentialAuth.currentUser;if(!user)throw Error('আবার Login করুন।');
-      const meta=await readLoginServer(credentialApp,'accountMeta/'+user.uid);
+      const meta=await readLoginServer(credentialApp,'accountMeta/'+user.uid,true);
       if(!meta?.enabled||!meta.userId)throw Error('এই ID অনুমোদিত তালিকায় নেই। Admin-কে জানান।');return meta;
     }
     let deviceStorageProtectionTask=null;
@@ -1865,7 +1867,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     }
     async function readDeviceApproval(app,uid){
       const path='deviceAccess/'+uid;
-      const value=await readLoginServer(app,path);
+      const value=await readLoginServer(app,path,true);
       // A cached empty SDK result is not proof that Admin never approved it.
       // Recheck absence on the server before creating/showing a new request.
       return value==null?readLoginREST(app,path):value;
@@ -1985,6 +1987,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     }
     // Start only local Firebase identity restoration while the user types.
     // Never create a device or check permissions before an explicit login.
+    const prewarmedDeviceConnections=new WeakSet();
     function prewarmPortalDeviceIdentity(){
       const id=normalizeLoginId(document.getElementById('loginId')?.value);
       if(!id||loginInProgress)return;
@@ -1994,7 +1997,14 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       const name='portal-device-'+key;
       try{
         const app=firebase.apps.find(a=>a.name===name)||firebase.initializeApp(firebaseConfig,name);
-        authReady(app.auth()).catch(()=>{});
+        if(prewarmedDeviceConnections.has(app))return;
+        prewarmedDeviceConnections.add(app);
+        // Restore the existing identity and warm the transport only; no data
+        // reads, anonymous sign-in, approval, or session writes at this stage.
+        authReady(app.auth()).then(user=>{
+          if(!isPortalDeviceIdentity(user)||app.auth().currentUser?.uid!==user.uid){prewarmedDeviceConnections.delete(app);return;}
+          return waitLoginDatabase(app,3500);
+        }).catch(()=>prewarmedDeviceConnections.delete(app));
       }catch(_){}
     }
     async function prepareLoginDevice(appTask){
@@ -2028,6 +2038,13 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         if(rank(row)>rank(group.row))group.row=row;
       }
       return Array.from(groups.values(),group=>[group.row[0],{...group.row[1],hiddenSimilar:group.count-1}]);
+    }
+    function prefetchPortalAccountPermission(id){
+      const credentialUid=credentialAuth.currentUser?.uid;
+      if(id==='admin'||!credentialUid)return null;
+      const check=readLoginREST(credentialApp,'accountSessions/'+credentialUid);
+      check.catch(()=>{});
+      return {credentialUid,epoch:credentialActionEpoch,check};
     }
     async function claimPortalAccountDevice(id,app,credentialUid,expiresAt,permissionCheck=null){
       portalAccountDeviceEnforced=false;if(id==='admin')return;
@@ -2076,7 +2093,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       }
       // This read depends on the credential identity and approval, not the session write.
       // Begin it now while the clock and device session are being confirmed.
-      const accountPermissionCheck=id==='admin'?null:readLoginREST(credentialApp,'accountSessions/'+credentialUid);
+      const prefetched=prepared.accountPermission;
+      const accountPermissionCheck=id==='admin'?null:prefetched?.credentialUid===credentialUid&&prefetched.epoch===credentialActionEpoch?prefetched.check:readLoginREST(credentialApp,'accountSessions/'+credentialUid);
       accountPermissionCheck?.catch(()=>{});
       void portalLedger.enabled().catch(()=>{});
       if(!sessionClock){
@@ -2186,7 +2204,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.19.3';
+    const APP_RELEASE_VERSION = '2026.12.19.4';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -2645,20 +2663,21 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         // The release check is informational (manual refresh only). Do not wait on hosting.
         void checkHostedRelease(true).catch(error=>console.warn('Release check pending:',error));
         await authReady(credentialAuth);
+        const accountPermission=prefetchPortalAccountPermission(id);
         const preparation=await Promise.all([getCredentialMeta(),prepareLoginDevice(warmKnownDevice(id)||prepareDeviceApp(id))]);
         const meta=preparation[0],{app,approval}=preparation[1];
         if(meta.userId!==id||meta.forceChange){sessionStorage.removeItem(PORTAL_SESSION_KEY);return;}
         if(currentUser||loginInProgress||interactionEpoch!==portalLoginInteractionEpoch)return;
-        await openPortalForUser(id,{meta,app,approval,restoreEpoch:interactionEpoch});
+        await openPortalForUser(id,{meta,app,approval,accountPermission,restoreEpoch:interactionEpoch});
       }catch(error){if(error.code!=='portal/device-permission-required')window.portalBootNotice?.(error.message||'আগের Login যাচাই হয়নি। আবার Login করুন।');}
       finally{document.documentElement.classList.remove('portal-session-restoring');}
     }
 
 
-    async function openPortalForUser(id, {freshLogin=false,meta=null,app=null,approval=null,trace=null,restoreEpoch=null} = {}) {
+    async function openPortalForUser(id, {freshLogin=false,meta=null,app=null,approval=null,accountPermission=null,trace=null,restoreEpoch=null} = {}) {
       if(!meta)meta=await getCredentialMeta();
       if(!/^\d+$/.test(id)&&id!=='admin'&&!isGroupAdmin(id)&&meta.role!=='report_viewer')throw Error('এই account-এর role অনুমোদিত নয়।');
-      await registerAndCheckDevice(String(id||'').trim(),{meta,app,approval,trace});
+      await registerAndCheckDevice(String(id||'').trim(),{meta,app,approval,accountPermission,trace});
       portalCurrentRole=meta.role||'';
       if(restoreEpoch!==null&&(restoreEpoch!==portalLoginInteractionEpoch||loginInProgress))return;
       currentUser = String(id || '').trim();
@@ -2825,7 +2844,9 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         const accountCheck=trace.run('পাসওয়ার্ড যাচাই',()=>signInForPortal(id,pass)).then(()=>{
           const meta=trace.run('অ্যাকাউন্টের অনুমতি',()=>getCredentialMeta());
           meta.catch(()=>{});
-          return {meta};
+          // Read only the signed-in credential's session while metadata and
+          // device approval run; all writes still wait for the existing guards.
+          return {meta,accountPermission:prefetchPortalAccountPermission(id)};
         });
         const account=await accountCheck;
         saveLoginAttempts(id,{count:0,until:0});
@@ -2835,7 +2856,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         const meta=preparation[0].value,{app,approval}=preparation[1].value;
         if(meta.userId!==id)throw Error('Login ID মেলেনি।');
         if(meta.forceChange){currentUser=id;showPasswordGate();return;}
-        await trace.run('পেজ খোলা',()=>openPortalForUser(id, {freshLogin:true,meta,app,approval,trace}));await rememberPortalSession(id,pass);
+        await trace.run('পেজ খোলা',()=>openPortalForUser(id, {freshLogin:true,meta,app,approval,accountPermission:account.accountPermission,trace}));await rememberPortalSession(id,pass);
       } catch (e) {
         devicePermissionPending=e.code==='portal/device-permission-required';
         if(!devicePermissionPending){const wait=isWrongLogin(e)?recordWrongLogin(id):'';showLoginInlineError(wait||loginErrorMessage(e));}
