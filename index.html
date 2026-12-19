@@ -1837,6 +1837,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         const fail=()=>{if(done)return;if(sessionClock){finish();return;}if(++failed===2){done=true;const error=Error('সার্ভারের সময় যাচাই করা যায়নি। আবার Login করুন।');error.code='portal/clock-connection';reject(error);}};
         timer=setTimeout(async()=>{
           try{
+            // An authenticated REST response may already have confirmed server time.
+            if(sessionClock){finish();return;}
             const user=app.auth().currentUser;if(!user)throw Error('Login session পাওয়া যায়নি।');
             // Force a newly issued Firebase token: its signed iat is server time,
             // unlike a cached token or the phone clock. No permission is skipped.
@@ -1980,6 +1982,20 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       let known=false;try{known=!!localStorage.getItem('collectionDeviceUid:'+String(id).trim().toLowerCase());}catch(_){}
       if(!known)return null;
       const task=prepareDeviceApp(id);task.catch(()=>{});return task;
+    }
+    // Start only local Firebase identity restoration while the user types.
+    // Never create a device or check permissions before an explicit login.
+    function prewarmPortalDeviceIdentity(){
+      const id=normalizeLoginId(document.getElementById('loginId')?.value);
+      if(!id||loginInProgress)return;
+      const key=id.toLowerCase();let known=false;
+      try{known=!!localStorage.getItem('collectionDeviceUid:'+key);}catch(_){}
+      if(!known)return;
+      const name='portal-device-'+key;
+      try{
+        const app=firebase.apps.find(a=>a.name===name)||firebase.initializeApp(firebaseConfig,name);
+        authReady(app.auth()).catch(()=>{});
+      }catch(_){}
     }
     async function prepareLoginDevice(appTask){
       const app=await appTask,uid=app.auth().currentUser?.uid;
@@ -2170,7 +2186,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.19.2';
+    const APP_RELEASE_VERSION = '2026.12.19.3';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -2626,7 +2642,9 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       const id=normalizeLoginId(saved.id);
       if(id!=='admin'&&!isGroupAdmin(id)&&!(/^[a-z][a-z0-9_]{2,31}$/.test(id)||(/^\d{3,6}$/.test(id)&&Number(id)>=801))){document.documentElement.classList.remove('portal-session-restoring');return;}
       try{
-        await Promise.all([checkHostedRelease(true),authReady(credentialAuth)]);
+        // The release check is informational (manual refresh only). Do not wait on hosting.
+        void checkHostedRelease(true).catch(error=>console.warn('Release check pending:',error));
+        await authReady(credentialAuth);
         const preparation=await Promise.all([getCredentialMeta(),prepareLoginDevice(warmKnownDevice(id)||prepareDeviceApp(id))]);
         const meta=preparation[0],{app,approval}=preparation[1];
         if(meta.userId!==id||meta.forceChange){sessionStorage.removeItem(PORTAL_SESSION_KEY);return;}
@@ -2648,9 +2666,16 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(!startPortalIdle(currentUser,freshLogin))return;
       installFirebaseDeviceMenu();installFinancialBackupMenu();installPortalDeviceRecovery();watchPortalRecoverySession(currentUser);watchDevicePermission(currentUser);
       const rememberedPage=getRememberedPortalPage(currentUser);
-      if(currentUser==='admin'&&freshLogin&&!hostedReleaseMismatch){database.ref('appConfig/releaseVersion').transaction(current=>{
-        const previous=String(current||'');return !previous||APP_RELEASE_VERSION.localeCompare(previous,undefined,{numeric:true})>0?APP_RELEASE_VERSION:undefined;
-      },undefined,false).catch(error=>console.warn('Release broadcast failed:',error));}
+      if(currentUser==='admin'&&freshLogin){
+        // Wait for the hosted version only for the non-blocking broadcast, not the UI.
+        const epoch=credentialActionEpoch;
+        void checkHostedRelease(false).then(()=>{
+          if(currentUser!=='admin'||credentialActionEpoch!==epoch||hostedReleaseMismatch)return;
+          return database.ref('appConfig/releaseVersion').transaction(current=>{
+            const previous=String(current||'');return !previous||APP_RELEASE_VERSION.localeCompare(previous,undefined,{numeric:true})>0?APP_RELEASE_VERSION:undefined;
+          },undefined,false);
+        }).catch(error=>console.warn('Release broadcast failed:',error));
+      }
       // Login is only opened from an explicit button click or Enter key.
 
       document.body.dataset.portalMenuRole=(currentUser==="admin"||isGroupAdmin(currentUser)||isPortalReportViewer())?"admin":"dso";
@@ -2795,18 +2820,17 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       try {
         const knownDevice=warmKnownDevice(id);
         if(knownDevice){devicePreparation=trace.run('ডিভাইসের পরিচয়',()=>prepareLoginDevice(knownDevice));devicePreparation.catch(()=>{});}
-        const releaseCheck=trace.run('অ্যাপের আপডেট',()=>checkHostedRelease(false));
+        // Updates are applied only on explicit Refresh; hosting latency must not delay auth.
+        void trace.run('অ্যাপের আপডেট',()=>checkHostedRelease(false)).catch(error=>console.warn('Release check pending:',error));
         const accountCheck=trace.run('পাসওয়ার্ড যাচাই',()=>signInForPortal(id,pass)).then(()=>{
           const meta=trace.run('অ্যাকাউন্টের অনুমতি',()=>getCredentialMeta());
           meta.catch(()=>{});
           return {meta};
         });
-        const checks=await Promise.allSettled([releaseCheck,accountCheck]);
-        for(const check of checks)if(check.status==='rejected')throw check.reason;
-        if(!checks[0].value)return;
+        const account=await accountCheck;
         saveLoginAttempts(id,{count:0,until:0});
         if(!devicePreparation)devicePreparation=trace.run('ডিভাইসের পরিচয়',()=>prepareLoginDevice(prepareDeviceApp(id)));
-        const preparation=await Promise.allSettled([checks[1].value.meta,devicePreparation]);
+        const preparation=await Promise.allSettled([account.meta,devicePreparation]);
         for(const task of preparation)if(task.status==='rejected')throw task.reason;
         const meta=preparation[0].value,{app,approval}=preparation[1].value;
         if(meta.userId!==id)throw Error('Login ID মেলেনি।');
@@ -7034,6 +7058,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     startReleaseWatcher();
     checkHostedRelease(true);
     prepareCredentialPersistence().catch(()=>{});
+    document.getElementById('loginPass')?.addEventListener('focus',prewarmPortalDeviceIdentity);
+    document.getElementById('loginId')?.addEventListener('change',prewarmPortalDeviceIdentity);
     let lastLiveRecoveryAt=0;
     function recoverActiveDataSync(force=false){
       if(!currentUser||document.hidden||!databaseConnected)return;
