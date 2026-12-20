@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hisab360 · Collection Portal</title>
@@ -19,9 +19,10 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://collection-app-479e0-default-rtdb.firebaseio.com" crossorigin>
-  <link rel="preload" as="script" href="assets/vendor/firebase-app-8.10.1.js">
-  <link rel="preload" as="script" href="assets/vendor/firebase-auth-8.10.1.js">
-  <link rel="preload" as="script" href="assets/vendor/firebase-database-8.10.1.js">
+  <link rel="preload" as="script" href="assets/vendor/firebase-app-compat-13.5.1.js">
+  <link rel="preload" as="script" href="assets/vendor/firebase-auth-compat-13.5.1.js">
+  <link rel="preload" as="script" href="assets/vendor/firebase-database-compat-13.5.1.js">
+  <link rel="preload" as="script" href="assets/vendor/firebase-app-check-compat-13.5.1.js">
   <!-- Firebase SDKs -->
 
   <!-- Heavy libraries are lazy-loaded so Login opens faster. -->
@@ -1689,6 +1690,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
 
 </script>
 <script src="assets/hisab360-protected-writes.js?v=2026122001"></script>
+  <script src="assets/hisab360-app-check.js?v=2026122101"></script>
   <script type="text/plain" id="portalApplicationCode">
     const firebaseConfig = {
       apiKey: "AIzaSyAjTNlvbrVyqI30-e1waJT1HKRd6dge43A",
@@ -1701,8 +1703,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       measurementId: "G-FM0HDGQT0T"
     };
 
-    firebase.initializeApp(firebaseConfig);
-    const credentialApp=firebase.initializeApp(firebaseConfig,'portal-credentials');
+    PortalAppCheck.initializeApp(firebaseConfig);
+    const credentialApp=PortalAppCheck.initializeApp(firebaseConfig,'portal-credentials');
     const credentialAuth=credentialApp.auth();let credentialActionEpoch=0;
     const devicePersistenceReady=new WeakMap(),devicePreparationTasks=new Map();
     let portalSessionCloseTask=Promise.resolve();
@@ -1728,11 +1730,11 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       for(let attempt=0;attempt<2;attempt++){
         let timer;
         try{
-          const token=await loginReadDeadline(()=>user.getIdToken(attempt>0));
+          const [token,appCheckHeaders]=await Promise.all([loginReadDeadline(()=>user.getIdToken(attempt>0)),PortalAppCheck.headers(app)]);
           if(app.auth().currentUser?.uid!==user.uid){const error=Error('Login session পরিবর্তিত হয়েছে। আবার Login করুন।');error.code='portal/session-changed';throw error;}
           const controller=new AbortController();timer=setTimeout(()=>controller.abort(),12000);
           const url=new URL(path+'.json',firebaseConfig.databaseURL+'/');url.searchParams.set('auth',token);
-          const response=await fetch(url.href,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',credentials:'omit',signal:controller.signal});
+          const response=await fetch(url.href,{method,headers:{'Content-Type':'application/json',...appCheckHeaders},body:JSON.stringify(data),cache:'no-store',credentials:'omit',signal:controller.signal});
           if(response.status===401&&attempt===0)continue;
           if(!response.ok){const error=Error('Login তথ্য সেভ হয়নি (HTTP '+response.status+')। Admin-কে জানান।');error.code='portal/session-write';error.httpStatus=response.status;throw error;}
           return await response.json();
@@ -1742,7 +1744,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         }finally{clearTimeout(timer);}
       }
     }
-    function loginServerXHR(url){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('GET',url,true);xhr.timeout=12000;xhr.withCredentials=false;xhr.onload=()=>{if(xhr.status<200||xhr.status>=300){const error=Error('Server response HTTP '+xhr.status);error.httpStatus=xhr.status;reject(error);return;}try{const serverDate=Date.parse(xhr.getResponseHeader('Date')||'');if(Number.isFinite(serverDate))recordServerClock(serverDate-Date.now());resolve(JSON.parse(xhr.responseText));}catch{reject(Error('Server response JSON সঠিক নয়।'));}};xhr.onerror=()=>reject(Error('Firebase request blocked or unreachable'));xhr.ontimeout=()=>reject(Error('Firebase request timeout'));xhr.send();});}
+    function loginServerXHR(url,headers={}){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('GET',url,true);for(const [name,value]of Object.entries(headers))xhr.setRequestHeader(name,value);xhr.timeout=12000;xhr.withCredentials=false;xhr.onload=()=>{if(xhr.status<200||xhr.status>=300){const error=Error('Server response HTTP '+xhr.status);error.httpStatus=xhr.status;reject(error);return;}try{const serverDate=Date.parse(xhr.getResponseHeader('Date')||'');if(Number.isFinite(serverDate))recordServerClock(serverDate-Date.now());resolve(JSON.parse(xhr.responseText));}catch{reject(Error('Server response JSON সঠিক নয়।'));}};xhr.onerror=()=>reject(Error('Firebase request blocked or unreachable'));xhr.ontimeout=()=>reject(Error('Firebase request timeout'));xhr.send();});}
     const portalRestReads=new WeakMap();
     function readLoginREST(app,path,query=null){
       const user=app.auth().currentUser;if(!user)return Promise.reject(Error('Login session পাওয়া যায়নি। আবার Login করুন।'));
@@ -1752,16 +1754,16 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         const stage=path.startsWith('accountMeta/')?'Account':path.startsWith('deviceAccess/')?'Device':'Request';let last;
         for(let attempt=0;attempt<2;attempt++){
           try{
-            const token=await loginReadDeadline(()=>user.getIdToken(attempt>0));
+            const [token,appCheckHeaders]=await Promise.all([loginReadDeadline(()=>user.getIdToken(attempt>0)),PortalAppCheck.headers(app)]);
             if(app.auth().currentUser?.uid!==user.uid)throw Error('Login session পরিবর্তিত হয়েছে। আবার Login করুন।');
             const url=new URL(path+'.json',firebaseConfig.databaseURL+'/');url.searchParams.set('auth',token);if(query)for(const [name,value]of Object.entries(query))url.searchParams.set(name,JSON.stringify(value));
             return await new Promise((resolve,reject)=>{
               let settled=false,failures=0,xhrStarted=false,timer;const controller=new AbortController();
               const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);controller.abort();error?reject(error):resolve(value);};
               const fail=error=>{if(settled)return;if(error.httpStatus===401||error.httpStatus===403){finish(error);return;}last=error;if(++failures>=2)finish(error);else startXHR();};
-              const startXHR=()=>{if(settled||xhrStarted)return;xhrStarted=true;loginServerXHR(url.href).then(value=>finish(null,value),fail);};
+              const startXHR=()=>{if(settled||xhrStarted)return;xhrStarted=true;loginServerXHR(url.href,appCheckHeaders).then(value=>finish(null,value),fail);};
               timer=setTimeout(startXHR,700);
-              (async()=>{const timeout=setTimeout(()=>controller.abort(),10000);try{const response=await fetch(url.href,{cache:'no-store',credentials:'omit',signal:controller.signal});if(!response.ok){const error=Error('Server response HTTP '+response.status);error.httpStatus=response.status;throw error;}const serverDate=Date.parse(response.headers.get('Date')||'');if(Number.isFinite(serverDate))recordServerClock(serverDate-Date.now());return await response.json();}finally{clearTimeout(timeout);}})().then(value=>finish(null,value),fail);
+              (async()=>{const timeout=setTimeout(()=>controller.abort(),10000);try{const response=await fetch(url.href,{headers:appCheckHeaders,cache:'no-store',credentials:'omit',signal:controller.signal});if(!response.ok){const error=Error('Server response HTTP '+response.status);error.httpStatus=response.status;throw error;}const serverDate=Date.parse(response.headers.get('Date')||'');if(Number.isFinite(serverDate))recordServerClock(serverDate-Date.now());return await response.json();}finally{clearTimeout(timeout);}})().then(value=>finish(null,value),fail);
             });
           }catch(error){last=error;if(error.httpStatus!==401||attempt>0)break;}
         }
@@ -1935,7 +1937,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         if(credentialLoginTask)throw Error('চলমান Login শেষ হলে আবার চেষ্টা করুন।');
         busy=true;loginInProgress=true;deviceRecoveryBusy=true;portalLoginInteractionEpoch++;credentialActionEpoch++;button.disabled=true;document.getElementById('loginBtn').disabled=true;status.textContent='আগের ডিভাইস যাচাই হচ্ছে…';
         await signInForPortal(id,password);const meta=await getCredentialMeta();if(meta.userId!==id)throw Error('User ID সঠিক নয়।');accountVerified=true;
-        const name='portal-device-'+id.toLowerCase();let app=firebase.apps.find(item=>item.name===name);if(!app)app=firebase.initializeApp(firebaseConfig,name);
+        const name='portal-device-'+id.toLowerCase();let app=firebase.apps.find(item=>item.name===name);if(!app)app=PortalAppCheck.initializeApp(firebaseConfig,name);
         const auth=app.auth();await authReady(auth);await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
         const result=await loginReadDeadline(()=>auth.signInWithEmailAndPassword(portalRecoveryEmail(data.deviceUid),data.secret),15000);
         if(result.user.uid!==data.deviceUid||!isPortalDeviceIdentity(result.user))throw Error('ডিভাইসের পরিচয় মেলেনি।');
@@ -1960,7 +1962,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(devicePreparationTasks.has(key))return devicePreparationTasks.get(key).then(app=>{if(isPortalDeviceIdentity(app.auth().currentUser))return app;devicePreparationTasks.delete(key);return prepareDeviceApp(id);});
       const work=async()=>{
         const name='portal-device-'+key;
-        let app=firebase.apps.find(a=>a.name===name);if(!app)app=firebase.initializeApp(firebaseConfig,name);
+        let app=firebase.apps.find(a=>a.name===name);if(!app)app=PortalAppCheck.initializeApp(firebaseConfig,name);
         const auth=app.auth();
         await authReady(auth);
         await ensurePortalDevicePersistence(auth);
@@ -2001,7 +2003,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(!known)return;
       const name='portal-device-'+key;
       try{
-        const app=firebase.apps.find(a=>a.name===name)||firebase.initializeApp(firebaseConfig,name);
+        const app=firebase.apps.find(a=>a.name===name)||PortalAppCheck.initializeApp(firebaseConfig,name);
         if(prewarmedDeviceConnections.has(app))return;
         prewarmedDeviceConnections.add(app);
         // Restore the existing identity and warm the transport only; no data
@@ -2164,7 +2166,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       const checkPassword=()=>{if(!password.value||password.value.length>128)throw Error('Admin password দিন।');};
       close.onclick=()=>{controller?.abort();password.value='';overlay.remove();};verify.onclick=()=>{try{checkPassword();file.click();}catch(e){status.textContent=e.message;}};
       file.onchange=async()=>{const selected=file.files[0];if(!selected||busy)return;setBusy(true);status.textContent='Backup যাচাই হচ্ছে…';try{if(selected.size>16*1024*1024)throw Error('এই file browser-এ যাচাই করার সীমার চেয়ে বড়।');const value=await verifyFinancialBackup(JSON.parse(await selected.text()),password.value);status.textContent='✓ Backup পড়া গেছে · '+new Date(value.createdAt).toLocaleString('bn-BD')+' · '+(value.scope==='full-rtdb'?'Full Database':'Financial Data');}catch(e){status.textContent='যাচাই হয়নি। Password ও Backup file পরীক্ষা করুন।';}finally{file.value='';setBusy(false);}};
-      download.onclick=async()=>{if(busy||currentUser!=='admin')return;try{checkPassword();}catch(e){status.textContent=e.message;return;}setBusy(true);backupLoadedBytes=0;controller=new AbortController();const epoch=credentialActionEpoch,app=portalFinancialApp,uid=app.auth().currentUser?.uid,startedAt=new Date().toISOString(),roots=['ledgerAccounts','collections','bankSlipRequests','investmentEntries','bankTrackerEntries','ledgerLocations','appConfig','notifications','slipImages'],databaseCopy={};try{if(!crypto?.subtle)throw Error('এই browser-এ নিরাপদ Backup সম্ভব হয়নি।');status.textContent='Admin password যাচাই হচ্ছে…';const admin=credentialAuth.currentUser;if(!admin||admin.email!==accountEmail('admin'))throw Error('আবার Admin Login করুন।');await loginReadDeadline(()=>admin.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(accountEmail('admin'),password.value)),15000);if(currentUser!=='admin'||credentialActionEpoch!==epoch||app.auth().currentUser?.uid!==uid||controller.signal.aborted||!overlay.isConnected)throw Error('আবার Admin Login করুন।');for(let i=0;i<roots.length;i++){if(currentUser!=='admin'||credentialActionEpoch!==epoch||app.auth().currentUser?.uid!==uid)throw Error('আবার Admin Login করুন।');status.textContent='Backup প্রস্তুত হচ্ছে… '+(i+1)+'/'+roots.length;const token=await app.auth().currentUser.getIdToken(),url=new URL(roots[i]+'.json',firebaseConfig.databaseURL.replace(/\/?$/,'/'));url.searchParams.set('auth',token);url.searchParams.set('format','export');const timer=setTimeout(()=>controller.abort(),120000);try{const response=await fetch(url.href,{signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Backup data পড়া যায়নি। আবার চেষ্টা করুন।');const part=await readBackupResponseBounded(response,Math.min(4*1024*1024,8*1024*1024-backupLoadedBytes));backupLoadedBytes+=part.bytes;databaseCopy[roots[i]]=part.value;}finally{clearTimeout(timer);}}if(!Object.values(databaseCopy).some(x=>x!==null))throw Error('কোনো data পাওয়া যায়নি; Backup তৈরি হয়নি।');status.textContent='Backup সুরক্ষিত ও যাচাই হচ্ছে…';const payload={format:'Hisab360Backup',version:1,projectId:'collection-app-479e0',scope:'financial-roots',startedAt,createdAt:new Date().toISOString(),includes:roots,excludes:['Firebase Authentication','Account/device security metadata','Daily submission indexes','Database Rules'],database:databaseCopy},encrypted=await sealFinancialBackup(payload,password.value);if(encrypted.format!=='Hisab360EncryptedBackup'||!encrypted.ciphertext)throw Error('Backup encryption ব্যর্থ হয়েছে।');if(currentUser!=='admin'||credentialActionEpoch!==epoch||!overlay.isConnected||controller.signal.aborted)return;const blob=new Blob([JSON.stringify(encrypted)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Hisab360_FINANCIAL_'+new Date().toISOString().replace(/[:.]/g,'-')+'.hisabbackup';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='✓ Backup প্রস্তুত। Download ফাইলটি নিরাপদে সংরক্ষণ করুন।';}catch(e){status.textContent=e.name==='AbortError'?'Backup সম্পন্ন হয়নি। আবার চেষ্টা করুন।':(/^auth\/(wrong-password|invalid-credential|invalid-login-credentials)$/.test(e.code||'')?'Admin password সঠিক নয়।':e.code?.startsWith('auth/')?'Admin password যাচাই হয়নি। আবার চেষ্টা করুন।':e.message||'Backup হয়নি।');}finally{password.value='';setBusy(false);}};
+      download.onclick=async()=>{if(busy||currentUser!=='admin')return;try{checkPassword();}catch(e){status.textContent=e.message;return;}setBusy(true);backupLoadedBytes=0;controller=new AbortController();const epoch=credentialActionEpoch,app=portalFinancialApp,uid=app.auth().currentUser?.uid,startedAt=new Date().toISOString(),roots=['ledgerAccounts','collections','bankSlipRequests','investmentEntries','bankTrackerEntries','ledgerLocations','appConfig','notifications','slipImages'],databaseCopy={};try{if(!crypto?.subtle)throw Error('এই browser-এ নিরাপদ Backup সম্ভব হয়নি।');status.textContent='Admin password যাচাই হচ্ছে…';const admin=credentialAuth.currentUser;if(!admin||admin.email!==accountEmail('admin'))throw Error('আবার Admin Login করুন।');await loginReadDeadline(()=>admin.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(accountEmail('admin'),password.value)),15000);if(currentUser!=='admin'||credentialActionEpoch!==epoch||app.auth().currentUser?.uid!==uid||controller.signal.aborted||!overlay.isConnected)throw Error('আবার Admin Login করুন।');for(let i=0;i<roots.length;i++){if(currentUser!=='admin'||credentialActionEpoch!==epoch||app.auth().currentUser?.uid!==uid)throw Error('আবার Admin Login করুন।');status.textContent='Backup প্রস্তুত হচ্ছে… '+(i+1)+'/'+roots.length;const token=await app.auth().currentUser.getIdToken(),url=new URL(roots[i]+'.json',firebaseConfig.databaseURL.replace(/\/?$/,'/'));url.searchParams.set('auth',token);url.searchParams.set('format','export');const timer=setTimeout(()=>controller.abort(),120000);try{const response=await fetch(url.href,{headers:await PortalAppCheck.headers(app),signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Backup data পড়া যায়নি। আবার চেষ্টা করুন।');const part=await readBackupResponseBounded(response,Math.min(4*1024*1024,8*1024*1024-backupLoadedBytes));backupLoadedBytes+=part.bytes;databaseCopy[roots[i]]=part.value;}finally{clearTimeout(timer);}}if(!Object.values(databaseCopy).some(x=>x!==null))throw Error('কোনো data পাওয়া যায়নি; Backup তৈরি হয়নি।');status.textContent='Backup সুরক্ষিত ও যাচাই হচ্ছে…';const payload={format:'Hisab360Backup',version:1,projectId:'collection-app-479e0',scope:'financial-roots',startedAt,createdAt:new Date().toISOString(),includes:roots,excludes:['Firebase Authentication','Account/device security metadata','Daily submission indexes','Database Rules'],database:databaseCopy},encrypted=await sealFinancialBackup(payload,password.value);if(encrypted.format!=='Hisab360EncryptedBackup'||!encrypted.ciphertext)throw Error('Backup encryption ব্যর্থ হয়েছে।');if(currentUser!=='admin'||credentialActionEpoch!==epoch||!overlay.isConnected||controller.signal.aborted)return;const blob=new Blob([JSON.stringify(encrypted)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Hisab360_FINANCIAL_'+new Date().toISOString().replace(/[:.]/g,'-')+'.hisabbackup';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='✓ Backup প্রস্তুত। Download ফাইলটি নিরাপদে সংরক্ষণ করুন।';}catch(e){status.textContent=e.name==='AbortError'?'Backup সম্পন্ন হয়নি। আবার চেষ্টা করুন।':(/^auth\/(wrong-password|invalid-credential|invalid-login-credentials)$/.test(e.code||'')?'Admin password সঠিক নয়।':e.code?.startsWith('auth/')?'Admin password যাচাই হয়নি। আবার চেষ্টা করুন।':e.message||'Backup হয়নি।');}finally{password.value='';setBusy(false);}};
       const actions=document.createElement('div');actions.className='backup-actions';actions.append(download,verify,close);card.append(heading,description,password,actions,file,status);overlay.append(card);document.body.append(overlay);password.focus();
     }
 
@@ -2228,7 +2230,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.20.2';
+    const APP_RELEASE_VERSION = '2026.12.21.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7163,8 +7165,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
  function load(url,timeout){return new Promise(function(resolve,reject){var script=document.createElement('script'),finished=false;var timer=setTimeout(function(){finish(new Error('SDK load timeout'));},timeout);function finish(error){if(finished)return;finished=true;clearTimeout(timer);script.onload=null;script.onerror=null;if(error){script.remove();reject(error);}else resolve();}script.src=url;script.onload=function(){finish();};script.onerror=function(){finish(new Error('SDK unavailable'));};document.head.appendChild(script);});}
  async function ensure(file,test){
   if(test())return;
-  var local='assets/vendor/'+file.replace('.js','-8.10.1.js');
-  var urls=[local,'https://www.gstatic.com/firebasejs/8.10.1/'+file,'https://cdn.jsdelivr.net/npm/firebase@8.10.1/'+file];
+  var local='assets/vendor/'+file.replace('.js','-13.5.1.js');
+  var urls=[local,'https://www.gstatic.com/firebasejs/13.5.1/'+file,'https://cdn.jsdelivr.net/npm/firebase@13.5.1/'+file];
   for(var i=0;i<urls.length;i++){if(test())return;try{await load(urls[i],i===0?5000:7000);if(test())return;}catch(error){if(test())return;}}
   throw Error('Firebase load failed');
  }
@@ -7173,8 +7175,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
   loading=true;var button=document.getElementById('loginBtn');button.disabled=true;
   noticeTimer=setTimeout(function(){if(!started){document.documentElement.classList.remove('portal-session-restoring');notice('অ্যাপ চালু হতে সময় লাগছে…');}},1800);
   try{
-   await ensure('firebase-app.js',function(){return !!window.firebase;});
-   await Promise.all([ensure('firebase-auth.js',function(){return !!(window.firebase&&firebase.auth);}),ensure('firebase-database.js',function(){return !!(window.firebase&&firebase.database);})]);
+   await ensure('firebase-app-compat.js',function(){return !!window.firebase;});
+   await Promise.all([ensure('firebase-auth-compat.js',function(){return !!(window.firebase&&firebase.auth);}),ensure('firebase-database-compat.js',function(){return !!(window.firebase&&firebase.database);}),ensure('firebase-app-check-compat.js',function(){return !!(window.firebase&&firebase.appCheck&&firebase.appCheck.ReCaptchaEnterpriseProvider);}).catch(function(){console.warn('Hisab360 App Check library unavailable.');})]);
    injected=true;
    await new Promise(function(resolve,reject){
     var finished=false,timer=setTimeout(function(){finish(new Error('Application initialization timeout'));},8000);
@@ -7184,6 +7186,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     var code=document.createElement('script');code.textContent=document.getElementById('portalApplicationCode').textContent+'\n;window.portalApplicationReady();';document.body.appendChild(code);
    });
    if(typeof handleLogin!=='function')throw Error('Application initialization failed');
+   await load('assets/hisab360-user-management-v3.js?v=2026122101',5000).catch(function(){console.warn('User management module unavailable.');});
    started=true;var status=document.getElementById('portalBootStatus');if(status)status.remove();
   }catch(error){document.documentElement.classList.remove('portal-session-restoring');notice('অ্যাপ চালু হয়নি। আবার চেষ্টা করুন।');}
   finally{clearTimeout(noticeTimer);loading=false;if(started&&typeof updateReleaseGate==='function')updateReleaseGate();}
@@ -7192,7 +7195,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
  window.addEventListener('online',function(){if(!started&&!injected)boot();});boot();
 })();
 </script>
-<script>document.getElementById("hisabHeaderLogo").src=document.getElementById("hisabLoginLogo").src;</script><script>window.addEventListener('beforeprint',()=>{document.querySelectorAll('.print-action-column').forEach(c=>c.classList.remove('print-action-column'));document.querySelectorAll('table').forEach(table=>{const hidden=new Set(),cells=[],grid=[];[...table.rows].forEach((row,r)=>{let col=0;for(const cell of row.cells){while(grid[r]?.[col])col++;const w=cell.colSpan||1,h=cell.rowSpan||1;cells.push({cell,col,w});if(cell.tagName==='TH'&&/^(edit|সম্পাদনা)$/i.test(cell.textContent.trim()))for(let c=col;c<col+w;c++)hidden.add(c);for(let rr=r;rr<r+h;rr++){grid[rr]||=[];for(let c=col;c<col+w;c++)grid[rr][c]=true;}col+=w;}});cells.forEach(({cell,col,w})=>{if([...Array(w)].every((_,i)=>hidden.has(col+i)))cell.classList.add('print-action-column');});});});</script><script src="assets/hisab360-date-picker-v2.js?v=2026111106"></script><script src="assets/hisab360-user-management-v3.js?v=20261115-scan1"></script><style>@media screen{[data-duplicate-page-heading]{display:none!important}}</style><script>
+<script>document.getElementById("hisabHeaderLogo").src=document.getElementById("hisabLoginLogo").src;</script><script>window.addEventListener('beforeprint',()=>{document.querySelectorAll('.print-action-column').forEach(c=>c.classList.remove('print-action-column'));document.querySelectorAll('table').forEach(table=>{const hidden=new Set(),cells=[],grid=[];[...table.rows].forEach((row,r)=>{let col=0;for(const cell of row.cells){while(grid[r]?.[col])col++;const w=cell.colSpan||1,h=cell.rowSpan||1;cells.push({cell,col,w});if(cell.tagName==='TH'&&/^(edit|সম্পাদনা)$/i.test(cell.textContent.trim()))for(let c=col;c<col+w;c++)hidden.add(c);for(let rr=r;rr<r+h;rr++){grid[rr]||=[];for(let c=col;c<col+w;c++)grid[rr][c]=true;}col+=w;}});cells.forEach(({cell,col,w})=>{if([...Array(w)].every((_,i)=>hidden.has(col+i)))cell.classList.add('print-action-column');});});});</script><script src="assets/hisab360-date-picker-v2.js?v=2026111106"></script><style>@media screen{[data-duplicate-page-heading]{display:none!important}}</style><script>
 (function(){
  const normalize=text=>String(text||'').normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
  let queued=false;
