@@ -2,6 +2,7 @@ const {chromium}=require('playwright');
 const fs=require('fs');const base=process.cwd()+'/';
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const page=await browser.newPage();await page.route(/^https?:/,r=>r.abort());
 // Regression: compare the first parse of the login UI with the completed layout.
+{
 const source=fs.readFileSync(base+'index.html','utf8');
 const loginCss=fs.readFileSync(base+'assets/hisab360-compact-workspace.css','utf8');
 const loginFixture=source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>tag.startsWith("<script>document.body.classList.add('login-design-visible')")||tag.startsWith("<script>(()=>{const panel=document.getElementById('loginSection')")?tag:'').replace(/<link rel="stylesheet" href="assets\/hisab360-compact-workspace.css[^"]*">/g,()=>'<style>'+loginCss+'</style>');
@@ -25,6 +26,7 @@ for(const [width,height] of [[320,600],[390,844],[844,390],[1440,900]]){
  if(await page.locator('#loginCashFlow').isVisible())throw Error('Login animation leaked into the app');
 }
 console.log('First paint and final login styles match on mobile, landscape and desktop; no login animation during session restoration.');
+}
 const html=fs.readFileSync(base+'index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 fs.mkdirSync('responsive-checks',{recursive:true});const results=[];
 for(const width of [320,360,390,600,768,1024,1440,1920,2560]){
