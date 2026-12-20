@@ -37,7 +37,7 @@
    if(Object.values(metadata).some(row=>String(row?.userId)===id))throw Error('এই User ID আগে থেকেই আছে।');
    const assigned=Object.entries(metadata).filter(([,row])=>row?.userId===assignedAdmin&&row.enabled===true);if(!viewer&&assigned.length!==1)throw Error('Assigned Admin-এর সক্রিয় account পাওয়া যায়নি।');
    status.textContent='নতুন DSO তৈরি হচ্ছে…';
-   const suffix=crypto.getRandomValues(new Uint32Array(2)).join('-');secondary=firebase.initializeApp(firebaseConfig,'portal-create-user-'+suffix);
+   const suffix=crypto.getRandomValues(new Uint32Array(2)).join('-');secondary=PortalAppCheck.initializeApp(firebaseConfig,'portal-create-user-'+suffix);
    await secondary.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
    const result=await secondary.auth().createUserWithEmailAndPassword(accountEmail(id),password);createdUser=result.user;
    if(currentUser!=='admin')throw Error('Admin login প্রয়োজন।');

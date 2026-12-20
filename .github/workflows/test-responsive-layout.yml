@@ -11,6 +11,8 @@ on:
       - 'scripts/check-working-capital-consent.cjs'
       - 'scripts/check-financial-integrity.cjs'
       - 'scripts/check-load-performance.cjs'
+      - 'scripts/check-app-check.cjs'
+      - 'scripts/check-app-check-browser.cjs'
       - 'index.html'
       - 'Investment.html'
       - 'release.json'
@@ -31,10 +33,12 @@ jobs:
         run: |
           node scripts/check-financial-integrity.cjs
           node scripts/check-load-performance.cjs
+          node scripts/check-app-check.cjs
           node scripts/check-working-calculator.cjs
           node scripts/check-working-capital-consent.cjs
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
+      - run: node scripts/check-app-check-browser.cjs
       - run: node scripts/check-responsive-layout.cjs
       - run: node scripts/check-report-navigation.cjs
       - uses: actions/upload-artifact@v4
