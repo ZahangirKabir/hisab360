@@ -34,7 +34,7 @@ const tick=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
  assert(restore.includes('if(meta.userId!==id||meta.forceChange)'));
  assert(restore.includes('openPortalForUser(id,{meta,app,approval,accountPermission,restoreEpoch:interactionEpoch})'));
  console.log('PASS restored login overlaps independent checks and retains account, password-change and interaction guards.');
- const login=index.slice(index.indexOf('async function handleLogin('),index.indexOf('    function defaultPasswordFor('));
+ const login=index.slice(index.indexOf('async function handleLogin('),index.indexOf('    function validateNewPortalPassword('));
  const runLogin=async mode=>{
   let opened=0,gate=0,errors=[],checks=0,known=0,prefetched=0,resolveApproval,finishRelease;
   const pendingRelease=new Promise(resolve=>finishRelease=resolve);
