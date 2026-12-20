@@ -12,7 +12,7 @@ const project='collection-app-479e0', domain='zahangirkabir.github.io', displayN
   const res=await fetch(url,{...init,headers:auth,signal:AbortSignal.timeout(30000),redirect:'error'});
   let body={};try{body=await res.json()}catch{}
   if(!res.ok){const details=body.error?.details||[];const reason=details.find(d=>typeof d.reason==='string')?.reason||body.error?.status||'HTTP_ERROR';
-   console.log('Google API result:',res.status, /^[A-Z_]+$/.test(reason)?reason:'HTTP_ERROR');throw Error('API_DENIED');}
+   console.log('Google API result:',res.status, /^[A-Z_]+$/.test(reason)?reason:'HTTP_ERROR');throw Object.assign(Error('API_DENIED'),{reason});}
   return body;
  }
  const billing=await call('https://cloudbilling.googleapis.com/v1/projects/'+project+'/billingInfo').catch(()=>null);
@@ -20,7 +20,18 @@ const project='collection-app-479e0', domain='zahangirkabir.github.io', displayN
  if(billing?.billingEnabled===false) console.log('Billing disabled; no billing changes.');
  else console.log('Billing API not readable; Firebase console Spark verified separately. No billing changes.');
  let pageToken='',keys=[];
- do{const u=new URL(endpoint);u.searchParams.set('pageSize','100');if(pageToken)u.searchParams.set('pageToken',pageToken);const list=await call(u.href);keys.push(...(list.keys||[]));pageToken=list.nextPageToken||'';}while(pageToken);
+ do{const u=new URL(endpoint);u.searchParams.set('pageSize','100');if(pageToken)u.searchParams.set('pageToken',pageToken);let list;try{list=await call(u.href)}catch(error){
+ if(error.reason!=='SERVICE_DISABLED'||pageToken)throw error;
+ // App Check requires this specific API. Enabling it does not attach a billing account.
+ const serviceURL='https://serviceusage.googleapis.com/v1/projects/351312003148/services/recaptchaenterprise.googleapis.com:enable';
+ const op=await call(serviceURL,{method:'POST'});
+ if(op.error)throw Error('ENABLE_FAILED');
+ let current=op;
+ for(let i=0;!current.done&&i<12;i++){if(!/^operations\/[A-Za-z0-9._/-]+$/.test(current.name||''))throw Error('INVALID_OPERATION');await new Promise(r=>setTimeout(r,2500));current=await call('https://serviceusage.googleapis.com/v1/'+current.name);}
+ if(!current.done||current.error)throw Error('ENABLE_UNVERIFIED');
+ console.log('reCAPTCHA Enterprise API enabled; billing unchanged.');
+ await new Promise(r=>setTimeout(r,5000));list=await call(u.href);
+ }keys.push(...(list.keys||[]));pageToken=list.nextPageToken||'';}while(pageToken);
  const suitable=k=>k.displayName===displayName&&k.webSettings?.integrationType==='SCORE'&&k.webSettings.allowedDomains?.includes(domain)&&k.webSettings.allowedDomains.length===1&&k.webSettings.allowAllDomains!==true;
  if(keys.some(k=>k.displayName===displayName&&!suitable(k)))throw Error('EXISTING_KEY_CONFIG_CONFLICT');
  let key=keys.find(suitable);
