@@ -1,6 +1,32 @@
 const {chromium}=require('playwright');
 const fs=require('fs');const base=process.cwd()+'/';
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const page=await browser.newPage();await page.route(/^https?:/,r=>r.abort());
+// Regression: compare the first parse of the login UI with the completed layout.
+{
+const source=fs.readFileSync(base+'index.html','utf8');
+const loginCss=fs.readFileSync(base+'assets/hisab360-compact-workspace.css','utf8');
+const loginFixture=source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>tag.startsWith("<script>document.body.classList.add('login-design-visible')")||tag.startsWith("<script>(()=>{const panel=document.getElementById('loginSection')")?tag:'').replace(/<link rel="stylesheet" href="assets\/hisab360-compact-workspace.css[^"]*">/g,()=>'<style>'+loginCss+'</style>');
+if(/<style\b|<link rel="stylesheet"/i.test(loginFixture.split('</head>')[1]))throw Error('Styles must be in the head before the login is rendered');
+const loginStyle=()=>page.evaluate(()=>{
+ const style=id=>getComputedStyle(document.getElementById(id));
+ return {background:getComputedStyle(document.body).backgroundImage,card:style('loginSection').backgroundColor,border:style('loginSection').borderTopWidth,fieldHeight:style('loginId').height,button:style('loginBtn').backgroundColor,buttonBorder:style('loginBtn').borderTopWidth,flow:style('loginCashFlow').display};
+});
+for(const [width,height] of [[320,600],[390,844],[844,390],[1440,900]]){
+ await page.setViewportSize({width,height});
+ await page.setContent(loginFixture.split('<!-- APP MAIN CONTAINER -->')[0]+'</body></html>');
+ const first=await loginStyle();
+ if(first.flow!=='grid'||first.fieldHeight!=='44px')throw Error('Incorrect initial login design '+JSON.stringify({width,first}));
+ await page.setContent(loginFixture);
+ if(JSON.stringify(await loginStyle())!==JSON.stringify(first))throw Error('Login design changed after initial paint at '+width+'px');
+ await page.evaluate(()=>document.documentElement.classList.add('portal-session-restoring'));
+ if(await page.locator('#loginSection').isVisible()||await page.locator('#loginCashFlow').isVisible())throw Error('Login content flashed while restoring a session');
+ await page.evaluate(()=>document.documentElement.classList.remove('portal-session-restoring'));
+ if(!await page.locator('#loginSection').isVisible())throw Error('Login should reappear after restore fails');
+ await page.evaluate(()=>document.getElementById('loginSection').style.display='none');
+ if(await page.locator('#loginCashFlow').isVisible())throw Error('Login animation leaked into the app');
+}
+console.log('First paint and final login styles match on mobile, landscape and desktop; no login animation during session restoration.');
+}
 const html=fs.readFileSync(base+'index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 fs.mkdirSync('responsive-checks',{recursive:true});const results=[];
 for(const width of [320,360,390,600,768,1024,1440,1920,2560]){

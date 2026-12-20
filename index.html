@@ -12,7 +12,7 @@
   if(portalSavedSession&&portalSavedSession.id)document.documentElement.classList.add('portal-session-restoring');}catch(e){}
   </script>
   <style>
-  .portal-session-restoring #loginSection{display:none!important}
+  .portal-session-restoring #loginSection,.portal-session-restoring #loginCashFlow{display:none!important}
 
 </style>
   <link rel="preconnect" href="https://www.gstatic.com">
@@ -1021,8 +1021,641 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     html body.login-design-visible { background: Canvas; }
   }
 </style>
+
+<!-- Load the complete, approved visual cascade before the first body paint. -->
+<style>
+#editModal .modal-content{width:min(94vw,680px);max-height:90vh;overflow:auto}
+.admin-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.admin-dso-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:8px;align-items:end;margin:8px 0}
+.admin-dso-row input,.admin-dso-row select{width:100%;min-width:0;box-sizing:border-box}
+.admin-dso-row .form-group{margin:0}.admin-dso-row button{height:38px;border:0;border-radius:8px;background:#ffebee;color:#b71c1c;cursor:pointer}
+.admin-breakdown-add{border:1px solid #bad5d0;border-radius:8px;padding:7px 12px;background:#fff;color:#00695c;cursor:pointer}
+@media(max-width:440px){.admin-edit-grid{grid-template-columns:1fr}.admin-dso-row{gap:5px}}
+</style>
+<style>
+#adminFilterPanel #dsoMultiSelectToggle{display:flex;align-items:center;gap:5px;padding-right:30px!important;border-radius:9px!important;font-weight:500;transition:border-color .15s,box-shadow .15s}
+#adminFilterPanel #dsoMultiSelect.open #dsoMultiSelectToggle{border-color:#008577!important;box-shadow:0 0 0 3px #00857714}
+#adminFilterPanel .dso-multiselect-toggle::after{content:'⌄';font-size:18px;color:#287669;right:10px}
+#adminFilterPanel .dso-multiselect.open .dso-multiselect-toggle::after{content:'⌃'}
+#adminFilterPanel .dso-summary-chip{display:inline-block;padding:2px 7px;border-radius:5px;background:#e6f4ee;color:#17634e;font-size:11px;line-height:18px}
+#adminFilterPanel .dso-summary-count{margin-left:auto;padding:2px 7px;border-radius:12px;background:#087866;color:white;font-size:10px;line-height:17px}
+#adminFilterPanel #filterDsoCheckboxContainer{width:100%;min-width:220px;max-width:calc(100vw - 42px);top:calc(100% + 7px);max-height:none;padding:0;border:1px solid #d5e5df;border-radius:12px;box-shadow:0 14px 38px #133e3626;overflow:hidden;z-index:600}
+#adminFilterPanel .dso-picker-header{padding:11px 11px 9px;background:linear-gradient(135deg,#f0f8f4,#fff);border-bottom:1px solid #e6eeea}
+#adminFilterPanel .dso-picker-title{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:#205d4d;margin-bottom:8px}
+#adminFilterPanel .dso-picker-title output{font-size:10px;color:#648077;font-weight:400}
+#adminFilterPanel #dsoPickerSearch{height:32px!important;min-height:32px!important;border:1px solid #d5e4de!important;border-radius:7px!important;background:white!important;font-size:12px!important;box-shadow:none!important}
+#adminFilterPanel .dso-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#adminFilterPanel .dso-checkbox-item{display:flex;align-items:center;justify-content:flex-start;gap:7px;margin:0;min-height:36px;padding:7px 8px;border:1px solid #e0e9e4;border-radius:7px;color:#455f55;background:#fff;font-size:12px;letter-spacing:0;transition:background .12s,border-color .12s}
+#adminFilterPanel .dso-checkbox-item::after{content:none!important}
+#adminFilterPanel .dso-checkbox-item:hover{border-color:#80b7a5;background:#f4faf6}
+#adminFilterPanel .dso-checkbox-item.is-selected{background:#e8f6ef;border-color:#63aa8d;color:#075d43;font-weight:600}
+#adminFilterPanel #filterDsoCheckboxContainer input.dso-chk{width:15px!important;height:15px!important;min-height:15px!important;flex:0 0 15px;margin:0!important;padding:0!important;box-shadow:none!important;accent-color:#087866;cursor:pointer}
+#adminFilterPanel .dso-checkbox-item[hidden]{display:none!important}
+#adminFilterPanel .dso-picker-empty{grid-column:1/-1;text-align:center;padding:16px 4px;font-size:12px;color:#789085}
+#adminFilterPanel .dso-dropdown-actions{position:static;gap:7px;padding:9px 10px;background:#f8fbf9;border-top:1px solid #e2ece6}
+#adminFilterPanel .dso-dropdown-actions button{border-radius:6px;padding:7px 8px;min-height:30px;font-size:11px;font-weight:500}
+#adminFilterPanel .dso-select-all-btn{background:#087866}#adminFilterPanel .dso-clear-all-btn{background:#edf2ef;color:#496258;border:1px solid #d9e4dd}
+@media(max-width:480px){#adminFilterPanel #filterDsoCheckboxContainer{max-width:100%;min-width:0}#adminFilterPanel .dso-picker-grid{max-height:205px}}
+</style>
+<style>
+html body select,html body #adminFilterPanel .filter-group select,html body .filter-panel .filter-group select,html body #app select,html body #bankApp select{
+-webkit-appearance:none!important;appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%234b7065' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:12px 12px!important;padding-right:30px!important;cursor:pointer}
+html body select[multiple],html body select[size]:not([size="1"]){background-image:none!important;padding-right:10px!important;cursor:default}
+@media(forced-colors:active){html body select,html body #adminFilterPanel .filter-group select,html body .filter-panel .filter-group select,html body #app select,html body #bankApp select{appearance:auto!important;background-image:none!important}}
+</style>
+<style>
+#dataTable .dso-breakdown-hidden,#dataTable .daily-report-status-hidden{display:none!important}
+#adminFilterPanel #dsoMultiSelectToggle::after{content:''!important;width:12px;height:12px;right:10px;top:50%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%234b7065' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:12px 12px;transform:translateY(-50%)}
+#adminFilterPanel .dso-multiselect.open #dsoMultiSelectToggle::after{transform:translateY(-50%) rotate(180deg)}
+</style>
+<style id="slip-approval-filter-design">
+#adminPageSlipApproval .slip-approval-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;width:fit-content;max-width:100%;padding:0;margin:0 0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none}
+#adminPageSlipApproval .slip-filter-field{display:flex;flex-direction:column;gap:6px;margin:0;min-width:160px;flex:1 1 160px}
+#adminPageSlipApproval .slip-filter-field:last-child{min-width:210px;flex-basis:210px}
+#adminPageSlipApproval .slip-filter-label{display:flex;align-items:center;gap:6px;font-size:11.5px;line-height:1.3;font-weight:600;color:#517163;letter-spacing:.12px;padding-left:2px}
+#adminPageSlipApproval .slip-filter-label::before{content:'';width:5px;height:5px;border-radius:50%;background:#84b49d}
+html body #adminPageSlipApproval .slip-filter-field select{display:block;width:100%;min-width:0;box-sizing:border-box;height:38px!important;min-height:38px!important;padding:8px 32px 8px 11px!important;border:1px solid #c5d9cd!important;border-radius:8px!important;background-color:#fff!important;color:#224c3b;font-family:inherit;font-size:13px;line-height:1.4;font-weight:500;box-shadow:0 1px 2px #1d4b3210;transition:border-color .15s,box-shadow .15s;cursor:pointer}
+html body #adminPageSlipApproval .slip-filter-field select:hover{border-color:#75aa8e!important}
+html body #adminPageSlipApproval .slip-filter-field select:focus{outline:0;border-color:#16825e!important;box-shadow:0 0 0 3px #16825e15}
+@media(max-width:520px){#adminPageSlipApproval .slip-approval-filters{width:100%;gap:10px;padding:0}#adminPageSlipApproval .slip-filter-field,#adminPageSlipApproval .slip-filter-field:last-child{min-width:0;flex:1 1 0}html body #adminPageSlipApproval .slip-filter-field select{font-size:13px}}
+@media(max-width:320px){#adminPageSlipApproval .slip-approval-filters{flex-direction:column;align-items:stretch}#adminPageSlipApproval .slip-filter-field,#adminPageSlipApproval .slip-filter-field:last-child{flex:auto}}
+</style>
+<style>@media screen{[data-duplicate-page-heading]{display:none!important}}</style>
+<style id="icon-sidebar-layout">
+#hisabSideMenu{position:fixed;inset:0 auto 0 0;width:54px;padding:12px 7px;box-sizing:border-box;background:linear-gradient(180deg,#deedf0,#d0e5e9);border-right:1px solid #bfd9de;z-index:10001;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overflow-x:hidden;transition:width .18s,box-shadow .18s;scrollbar-width:thin}#hisabSideMenu[hidden]{display:none!important}#hisabSideMenu.expanded{width:250px;box-shadow:8px 0 28px #163e491a}#hisabSideMenu button{display:flex;align-items:center;justify-content:center;gap:11px;flex-shrink:0;width:40px;min-height:40px;margin:0;padding:9px;border:0;border-radius:11px;background:transparent;color:#284c59;font:600 12px/1.45 'Segoe UI',sans-serif;text-align:left;cursor:pointer;box-shadow:none;box-sizing:border-box}#hisabSideMenu.expanded button{width:100%;justify-content:flex-start}#hisabSideMenu button:hover{background:#ffffffb8;color:#173e52}#hisabSideMenu button.active{background:#f5fcff;color:#164e68;box-shadow:inset 3px 0 #438ba3}#hisabSideMenu button:focus-visible{outline:2px solid #287eac;outline-offset:-2px}#hisabSideMenu .rail-icon{display:flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;background:none!important}#hisabSideMenu svg{width:21px;height:21px;stroke-width:1.9;filter:drop-shadow(0 1px 0 #ffffffb3)}#hisabSideMenu .rail-label{display:none;min-width:0;overflow-wrap:anywhere}#hisabSideMenu.expanded .rail-label{display:block}#hisabSideMenu .rail-arrow{display:none;margin-left:auto;flex:0 0 auto;font-size:17px;color:#6c8c9c}#hisabSideMenu.expanded .rail-arrow{display:block}#hisabSideMenu .rail-items{display:flex;flex-direction:column;gap:3px;padding-top:9px;border-top:1px solid #b4d4dc}#hisabSideMenu .rail-subtree{display:none;margin:3px 0 6px 17px;padding-left:9px;border-left:1px solid #aeced8}#hisabSideMenu.expanded .rail-subtree{display:flex;flex-direction:column;gap:3px}#hisabSideMenu .rail-subtree button{min-height:37px;padding:7px 8px;gap:8px;font-size:11.5px;border-radius:9px}#hisabSideMenu .rail-subtree .rail-icon{width:19px;flex-basis:19px;height:19px}#hisabSideMenu .rail-subtree svg{width:18px;height:18px}#hisabSideMenu .rail-subtree .rail-subtree{margin-left:11px;padding-left:6px}#hisabSideMenu .rail-loading{padding:8px;color:#607d89;font-size:11px}body.has-icon-sidebar{padding-left:64px!important}body.has-icon-sidebar.sidebar-pinned{padding-left:260px!important}body.has-icon-sidebar #adminTabNav,body.has-icon-sidebar #dsoTabNav{display:none!important}body.has-icon-sidebar #appContainer{width:100%;max-width:100%;box-sizing:border-box}body.has-icon-sidebar .portal-sticky-top{position:relative!important;top:auto!important}@media(max-width:760px){#hisabSideMenu{width:48px;padding:10px 4px}body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:56px!important}#hisabSideMenu.expanded{width:min(250px,85vw)}body.has-icon-sidebar #appContainer{padding:8px!important}body.has-icon-sidebar .header-bar{gap:5px!important}}@media(prefers-reduced-motion:reduce){#hisabSideMenu{transition:none}}@media print{#hisabSideMenu{display:none!important}body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:0!important}}
+#hisabMenuBackdrop{position:fixed;inset:0;z-index:10000;background:#173c4b33;touch-action:manipulation}#hisabMenuBackdrop[hidden]{display:none!important}@media(max-width:760px),(pointer:coarse){#hisabSideMenu button,#hisabSideMenu .rail-subtree button{min-height:44px}#hisabSideMenu{height:100dvh;max-height:100%;-webkit-overflow-scrolling:touch}}@media print{#hisabMenuBackdrop{display:none!important}}</style>
+<style id="mobile-drawer-menu">
+#hisabMobileMenuBar{display:none}
+@media(max-width:760px){
+body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:8px!important;padding-right:8px!important}
+#hisabSideMenu{width:min(320px,90vw)!important;padding:14px 12px!important;transform:translateX(-105%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:none;border-radius:0 20px 20px 0;background:#f4fafb}
+#hisabSideMenu.expanded{transform:translateX(0);visibility:visible;box-shadow:12px 0 36px #183e4b26}
+#hisabSideMenu button{width:100%!important;justify-content:flex-start!important;min-height:46px!important;padding:11px!important;font-size:13px!important;border-radius:11px}
+#hisabSideMenu .rail-label,#hisabSideMenu .rail-arrow{display:block!important}
+#hisabSideMenu .rail-subtree button{font-size:12px!important;min-height:44px!important;padding:9px!important}
+#hisabSideMenu .rail-items{gap:4px;border-top-color:#dce9ed}
+body.has-icon-sidebar #hisabMobileMenuBar{display:flex;align-items:center;gap:12px;min-height:54px;padding:5px 0 9px;border-bottom:1px solid #e4ecef;margin-bottom:9px;box-sizing:border-box}
+#hisabMobileMenuBar>button{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;min-height:42px;border:0;border-radius:10px;background:#e8f3f5;color:#245368;font:650 13px/1.4 'Segoe UI',sans-serif;box-shadow:none;flex-shrink:0}
+#hisabMobileMenuBar svg{width:20px;height:20px}#hisabMobileMenuBar>span{font-size:12px;font-weight:600;color:#4c6671;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){#hisabSideMenu{transition:none!important}}@media print{#hisabMobileMenuBar{display:none!important}}
+</style>
+<style id="mobile-menu-row-alignment">
+@media screen and (max-width:760px){
+#hisabSideMenu{padding:12px!important;gap:8px!important;align-items:stretch!important}
+#hisabSideMenu button,#hisabSideMenu.expanded button{display:grid!important;grid-template-columns:24px minmax(0,1fr) 16px!important;align-items:center!important;justify-content:initial!important;column-gap:12px!important;width:100%!important;min-height:44px!important;padding:10px 12px!important;margin:0!important;line-height:1.4!important;text-align:left!important}
+#hisabSideMenu>button{min-height:48px!important;align-self:stretch!important;margin-top:0!important}
+#hisabSideMenu .rail-icon{grid-column:1;width:24px!important;height:24px!important;min-width:24px;justify-self:center;align-self:center}
+#hisabSideMenu .rail-icon svg{display:block;width:21px!important;height:21px!important;margin:0!important}
+#hisabSideMenu .rail-label{grid-column:2;display:block!important;align-self:center;min-width:0;line-height:1.4!important;padding:0!important;margin:0!important;overflow-wrap:normal;word-break:normal}
+#hisabSideMenu .rail-arrow{grid-column:3;justify-self:center;align-self:center;margin:0!important;line-height:1!important}
+#hisabSideMenu .rail-items{gap:2px!important;padding-top:8px!important}
+#hisabSideMenu .rail-subtree{margin:2px 0 4px 12px!important;padding-left:8px!important;gap:2px!important}
+#hisabSideMenu .rail-subtree button{grid-template-columns:24px minmax(0,1fr) 16px!important;padding:9px 8px!important;min-height:42px!important}
+}
+</style>
+<style id="mobile-menu-divider-alignment">@media screen and (max-width:760px){#hisabSideMenu .rail-items{position:relative;border-top:0!important;padding-top:9px!important}#hisabSideMenu .rail-items:before{content:"";position:absolute;top:0;left:12px;right:12px;height:1px;background:#dce9ed;pointer-events:none}}</style>
+<style id="hisab360-responsive-layout">
+/* Shared layout for portal and embedded Investment. Financial behaviour is unchanged. */
+@media screen {
+html{width:100%;scroll-padding-top:12px}
+body{min-width:0}
+#appContainer,#adminView,#dsoView,#adminPageReport,#adminPageInvestment,#app,#bankApp,#content,#bankContent,.card,.working-level,.finance-section,fieldset{min-width:0;max-width:100%;box-sizing:border-box}
+#investmentFrame{width:100%;max-width:100%;min-width:0}
+.table-container,.scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#adminFilterPanel:not(.is-collapsed){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(145px,190px))!important;justify-content:start!important;align-items:end!important;gap:7px!important;padding:9px!important;width:100%!important;min-width:0!important}
+#adminFilterPanel .filter-group,#adminFilterPanel.group-admin-filter .filter-group{width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;grid-column:auto!important;margin:0!important;gap:3px!important}
+#adminFilterPanel .filter-group label{font-size:11px!important;line-height:1.35!important;margin:0!important}
+#adminFilterPanel .filter-group input:not(.smart-period-source),#adminFilterPanel .filter-group select,#adminFilterPanel .dso-multiselect-toggle{min-width:0!important;width:100%!important;height:36px!important;min-height:36px!important;padding:6px 8px!important;font-size:12px!important;line-height:1.3!important}
+#adminFilterPanel .dso-multiselect{height:auto!important;min-width:0!important}
+#adminFilterPanel .admin-filter-action{width:auto!important;min-width:0!important;min-height:36px!important;height:auto!important;max-width:100%!important;margin:0!important;padding:7px 10px!important;font-size:12px!important;line-height:1.35!important;justify-content:center!important;grid-column:auto!important}
+.report-filter,.bank-filters{display:flex!important;flex-wrap:wrap!important;align-items:end!important;justify-content:flex-start;gap:7px!important;padding:8px!important;margin-bottom:10px!important;min-width:0!important;max-width:100%;overflow:visible!important}
+.report-filter>*,.bank-filters>*{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;margin:0!important}
+.report-filter>.field,.report-filter>.bank-field,.bank-filters>.bank-field{flex:0 1 180px!important;width:180px!important;min-width:0!important;gap:3px!important}
+.report-filter label,.bank-filters label{font-size:11px!important;line-height:1.35!important;margin:0 0 3px!important}
+.report-filter input:not(.smart-period-source),.report-filter select,.bank-filters input:not(.smart-period-source),.bank-filters select{width:100%!important;max-width:190px!important;min-width:0!important;height:36px!important;min-height:36px!important;padding:6px 8px!important;font-size:12px!important;line-height:1.3!important;box-sizing:border-box!important}
+.report-filter button,.bank-filters button{min-width:0!important;min-height:36px!important;height:auto!important;padding:7px 10px!important;font-size:12px!important;line-height:1.35!important;margin:0!important;white-space:nowrap!important}
+.report-filter .smart-period-wrapper,.bank-filters .smart-period-wrapper,#adminFilterPanel .smart-period-wrapper{width:180px!important;max-width:100%!important;min-width:0!important;flex:0 1 180px!important}
+#adminFilterPanel .smart-period-wrapper,.bank-field .smart-period-wrapper,.field .smart-period-wrapper{width:100%!important;flex:none!important}
+.report-filter .smart-period-trigger,.bank-filters .smart-period-trigger,#adminFilterPanel .smart-period-trigger{min-height:36px!important;height:36px!important;padding:6px 8px!important;font-size:12px!important;gap:6px!important}
+.smart-period-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.report-page-controls,#adminReportToolbar,.report-actions,.report-export-actions{min-width:0;max-width:100%;gap:6px!important;scrollbar-width:thin}
+#adminReportToolbar>button:not([hidden]),#adminFilterToggle:not([hidden]){min-height:34px!important;padding:6px 10px!important;font-size:12px!important;line-height:1.35!important}
+.modal-content,.cheque-dialog{box-sizing:border-box;max-width:min(650px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+input,select,textarea{max-width:100%;box-sizing:border-box}
+
+#adminPageSettings,#dsoPageSettings,.portal-user-management,.user-management-grid,.user-management-grid>label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#adminPageSettings div:has(>input){flex-wrap:wrap!important;gap:8px!important}
+#adminPageSettings input,#adminPageSettings select,#dsoPageSettings input{min-width:0!important;max-width:100%!important}
+#adminPageSettings div>input{flex:1 1 160px!important}
+@media(max-width:760px){
+#adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;padding:8px!important}
+#adminFilterPanel .filter-group input:not(.smart-period-source),#adminFilterPanel .filter-group select{font-size:16px!important}
+#adminFilterPanel .admin-filter-action{width:100%!important;min-height:38px!important;font-size:11px!important;padding:6px!important}
+.report-filter>.field,.report-filter>.bank-field,.bank-filters>.bank-field{flex:1 1 calc(50% - 4px)!important;width:auto!important;max-width:210px!important}
+.report-filter input:not(.smart-period-source),.report-filter select,.bank-filters input:not(.smart-period-source),.bank-filters select{font-size:16px!important;max-width:100%!important;height:38px!important;min-height:38px!important}
+.report-filter .smart-period-trigger,.bank-filters .smart-period-trigger,#adminFilterPanel .smart-period-trigger{min-height:38px!important;height:38px!important}
+.report-filter button,.bank-filters button{min-height:38px!important}
+.fields,.bank-form,.repeat-row,.report-detail-grid{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.fields>*,.bank-form>*,.repeat-row>*{min-width:0;max-width:100%}
+.header-bar .header-actions{min-width:0;flex-wrap:wrap}
+#appContainer.container{padding:10px!important}
+#adminPageHeading strong,#investmentPageHeading strong{font-size:15px}
+}
+@media(max-width:400px){
+.fields,.bank-form,.repeat-row,.report-detail-grid{grid-template-columns:minmax(0,1fr)!important}
+#appContainer.container{padding:8px!important}
+.report-filter,.bank-filters{gap:6px!important;padding:7px!important}
+.modal-content,.cheque-dialog{padding:12px!important}
+}
+@media(max-width:330px){#adminFilterPanel:not(.is-collapsed){grid-template-columns:minmax(0,1fr)!important}}
+}
+</style>
+<style id="report-table-readability">
+@media screen{
+#adminPageHeading strong:focus,#investmentPageHeading strong:focus{outline:none!important;box-shadow:none!important}
+.table-container table,.scroll table{width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important}
+.table-container th,.table-container td,.scroll th,.scroll td{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;max-width:none!important;line-height:1.45!important;font-variant-numeric:tabular-nums}
+#bankApp .scroll th,#bankApp .scroll td{font-size:12px!important;padding:8px 10px!important}
+.table-container,.scroll{overflow-x:auto!important;scrollbar-width:thin;touch-action:pan-x pan-y}
+@media(max-width:760px){.scroll th,.scroll td,.table-container th,.table-container td{font-size:12px!important;padding:8px!important}}
+}
+</style>
+<style id="mobile-menu-header-alignment">
+@media(max-width:760px){
+body.has-icon-sidebar .header-bar{align-items:center!important}
+body.has-icon-sidebar #hisabMobileMenuBar{align-self:center!important}
+#hisabSideMenu{padding-top:0!important;gap:0!important}
+#hisabSideMenu>button:first-child{height:var(--menu-header-bottom,64px)!important;min-height:var(--menu-header-bottom,64px)!important;padding-top:var(--menu-header-top,0px)!important;padding-bottom:0!important;border-radius:0!important}
+#hisabSideMenu>.rail-items{margin-top:0!important}
+}
+</style>
+<style id="dso-original-menu">body[data-portal-menu-role="dso"] #hisabSideMenu,body[data-portal-menu-role="dso"] #hisabMobileMenuBar,body[data-portal-menu-role="dso"] #adminTabNav{display:none!important}body[data-portal-menu-role="dso"] #dsoTabNav{display:grid!important}body[data-portal-menu-role="dso"]{padding-left:0!important}</style>
+<style id="dso-minimal-labels">#dsoHistoryTitle{display:none!important}#dsoPageReport>div:first-child{display:block!important}#dsoPageReport>div:first-child>div:first-child{display:none!important}#dsoPageReport>div:first-child>div:last-child{justify-content:flex-start!important;gap:6px!important;width:100%;min-width:0}#dsoPageReport .smart-period-wrapper{flex:0 1 200px!important;width:200px!important;max-width:100%!important}#dsoPageReport .smart-period-trigger{min-height:38px!important;height:38px!important;padding:6px 9px!important}#dsoPageReport .btn-reset{min-height:38px;padding:6px 10px;font-size:12px}</style>
+<style id="dso-colourful-menus">
+@media screen{
+#dsoTabNav #tabDsoFormBtn{--menu-colour:#1764bf;--menu-tint:#edf5ff;--menu-line:#c6dcfa;--menu-end:#3185df}
+#dsoTabNav #tabDsoSlipBtn{--menu-colour:#087d70;--menu-tint:#eaf9f4;--menu-line:#b9e5d7;--menu-end:#12a58c}
+#dsoTabNav #tabDsoReportBtn{--menu-colour:#7945b3;--menu-tint:#f5efff;--menu-line:#ddcaf5;--menu-end:#a269d7}
+#dsoTabNav #tabDsoSettingsBtn{--menu-colour:#a65c08;--menu-tint:#fff5e7;--menu-line:#f3d6a9;--menu-end:#d78420}
+#dsoTabNav>.tab-btn{background:var(--menu-tint)!important;color:var(--menu-colour)!important;border:1px solid var(--menu-line)!important;box-shadow:0 2px 6px #173e3210!important;border-radius:10px!important}
+#dsoTabNav>.tab-btn .dso-menu-icon{background:none!important;color:var(--menu-colour)!important;box-shadow:none!important}
+#dsoTabNav>.tab-btn .dso-menu-icon svg{stroke-width:2!important}
+#dsoTabNav>.tab-btn:hover{border-color:var(--menu-colour)!important;box-shadow:0 3px 9px #173e3218!important}
+#dsoTabNav>.tab-btn.active{background:linear-gradient(115deg,var(--menu-colour),var(--menu-end))!important;color:#fff!important;border-color:var(--menu-colour)!important;box-shadow:0 4px 10px #173e3224!important}
+#dsoTabNav>.tab-btn.active .dso-menu-icon{color:#fff!important;background:none!important}
+#dsoTabNav>.tab-btn:focus-visible{outline:2px solid var(--menu-colour)!important;outline-offset:2px}
+}
+</style>
+<style id="dso-only-controls">
+body[data-portal-menu-role="dso"] #adminView,body[data-portal-menu-role="dso"] #adminPageHeading,body[data-portal-menu-role="dso"] #adminReportToolbar,body[data-portal-menu-role="dso"] #adminFilterPanel,body[data-portal-menu-role="dso"] #editModal{display:none!important}
+
+
+
+
+</style>
+<style id="compact-app-spacing">
+@media screen{
+#appContainer.container{padding:10px 12px!important}
+#appContainer .header-bar{margin-bottom:8px!important;padding-bottom:8px!important;gap:6px!important}
+#appContainer .portal-sticky-top{margin-bottom:6px!important;padding-top:0!important;padding-bottom:0!important}
+#appContainer .hisab-header-brand{gap:4px!important}
+#appContainer #portalTitle{margin-top:2px!important;line-height:1.35!important}
+#appContainer #dsoTabNav{margin-top:6px!important;margin-bottom:6px!important;padding:4px!important;gap:4px!important}
+#appContainer .section-box{padding:10px!important;margin-top:6px!important;margin-bottom:8px!important}
+#appContainer .section-title{margin-bottom:6px!important;padding-bottom:5px!important}
+#appContainer .form-group{margin-bottom:6px!important}
+#appContainer .form-row{gap:8px!important;margin-bottom:6px!important}
+#appContainer .report-page-controls{margin:5px 0 7px!important;gap:8px!important}
+#appContainer #adminPageHeading{padding:4px 0!important}
+#app .card,#bankApp .card{padding:10px!important;margin:8px 0!important}
+#app .working-level{padding:10px!important;margin:10px 0!important}
+#app .finance-section{padding:8px!important;margin:8px 0!important}
+#app .fields,#bankApp .bank-form{gap:8px!important}
+#app .repeat-row{padding:6px 0!important}
+#app .card h2,#bankApp .card h2{margin-bottom:8px!important}
+#investmentPageHeading:not([hidden]){padding:4px 0!important;margin-bottom:6px!important}
+.report-filter,.bank-filters{margin-bottom:7px!important;padding:7px!important}
+.report-export-actions{margin-bottom:7px!important;gap:6px!important}
+.portal-footer,.investment-footer{padding:8px!important;margin-top:10px!important}
+@media(max-width:760px){#appContainer.container{padding:6px 8px!important}body.has-icon-sidebar #appContainer.container{padding:6px!important}#appContainer .section-box{padding:8px!important}#app .card,#bankApp .card{padding:8px!important;margin:6px 0!important}#app .working-level{padding:8px!important;margin:8px 0!important}}
+}
+</style>
+<style id="admin-footer-text-size">@media screen{body[data-portal-menu-role="admin"]>.portal-footer{display:table!important;width:fit-content!important;max-width:calc(100% - 12px)!important;min-width:0!important;min-height:0!important;height:auto!important;margin:4px auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;line-height:1.3!important}body[data-portal-menu-role="admin"]>.portal-footer strong{line-height:inherit}}</style>
+<style id="footer-bottom-alignment">@media screen{body:not(.login-design-visible){min-height:0!important;height:auto!important;display:block!important;padding-bottom:0!important}body:not(.login-design-visible)>#appContainer{flex:none!important;min-height:0!important;padding-bottom:0!important}body:not(.login-design-visible)>.portal-footer,body[data-portal-menu-role="admin"]>.portal-footer{margin-top:4px!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}#appContainer .table-container{margin-bottom:0!important}}</style>
+<style id="daily-report-available-height">@media screen{#adminPageReport>.table-container,#adminPageBank>.table-container{max-height:var(--daily-report-height,70vh)!important;height:auto!important;min-height:0!important;padding-bottom:0!important;margin-bottom:0!important}#adminPageReport{padding-bottom:0!important;margin-bottom:0!important}}</style>
+<style id="smaller-filter-fields">@media screen{
+html body #appContainer #adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(auto-fit,minmax(120px,155px))!important;padding:6px!important;gap:6px!important}
+html body #appContainer #adminFilterPanel .filter-group label{font-size:10px!important;margin-bottom:2px!important}
+html body #appContainer #adminFilterPanel .filter-group input:not(.smart-period-source),html body #appContainer #adminFilterPanel .filter-group select,html body #appContainer #adminFilterPanel #dsoMultiSelectToggle{height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:12px!important}
+html body #appContainer #adminFilterPanel .admin-filter-action{min-height:32px!important;padding:5px 8px!important}
+html body .report-filter,html body .bank-filters{padding:6px!important;gap:6px!important}
+html body .report-filter>.field,html body .report-filter>.bank-field,html body .bank-filters>.bank-field{width:155px!important;flex:0 1 155px!important;max-width:155px!important}
+html body .report-filter>.smart-period-wrapper,html body .bank-filters>.smart-period-wrapper{width:155px!important;flex:0 1 155px!important}
+html body .report-filter input:not(.smart-period-source),html body .report-filter select,html body .bank-filters input:not(.smart-period-source),html body .bank-filters select{height:32px!important;min-height:32px!important;max-width:155px!important;padding:4px 7px!important;font-size:12px!important}
+html body #appContainer #adminFilterPanel .smart-period-trigger,html body .report-filter .smart-period-trigger,html body .bank-filters .smart-period-trigger{height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:12px!important}
+html body .report-filter button,html body .bank-filters button{min-height:32px!important;padding:5px 8px!important;font-size:11px!important}
+html body #adminPageSlipApproval .slip-filter-field,html body #adminPageSlipApproval .slip-filter-field:last-child{flex:0 1 155px!important;min-width:0!important;max-width:155px!important}
+html body #adminPageSlipApproval .slip-filter-field select{height:32px!important;min-height:32px!important;padding:4px 28px 4px 7px!important;font-size:12px!important}
+@media(max-width:760px){html body #appContainer #adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(2,minmax(0,155px))!important}html body #appContainer #adminFilterPanel .filter-group input:not(.smart-period-source),html body #appContainer #adminFilterPanel .filter-group select,html body .report-filter input:not(.smart-period-source),html body .report-filter select,html body .bank-filters input:not(.smart-period-source),html body .bank-filters select{font-size:16px!important;min-height:36px!important;height:36px!important}html body #appContainer #adminFilterPanel .smart-period-trigger,html body .report-filter .smart-period-trigger,html body .bank-filters .smart-period-trigger{height:36px!important;min-height:36px!important}html body .report-filter>.field,html body .report-filter>.bank-field,html body .bank-filters>.bank-field{flex:0 1 calc(50% - 3px)!important;width:155px!important}}
+}</style>
+<style id="inline-slip-filter-layout">@media screen{
+#adminReportToolbar #inlineSlipFilters:not([hidden]){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+#adminReportToolbar #inlineSlipFilters .slip-filter-field{display:flex!important;flex-direction:column!important;gap:3px!important;flex:0 0 145px!important;width:145px!important;min-width:0!important;max-width:145px!important;margin:0!important}
+#adminReportToolbar #inlineSlipFilters .slip-filter-label{font-size:10px!important;line-height:1.3!important;color:#426c60}
+#adminReportToolbar #inlineSlipFilters select{width:100%!important;max-width:145px!important;height:32px!important;min-height:32px!important;padding:4px 28px 4px 8px!important;border:1px solid #c5d9cd!important;border-radius:7px!important;background-color:#fff!important;font-size:12px!important}
+#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){align-items:flex-end!important;gap:8px!important}
+@media(max-width:760px){#adminReportToolbar #inlineSlipFilters .slip-filter-field{flex-basis:125px!important;width:125px!important;max-width:125px!important}#adminReportToolbar #inlineSlipFilters select{height:36px!important;min-height:36px!important;font-size:16px!important}}
+}</style>
+<style id="inline-filter-responsive-fix">@media screen{
+.report-page-controls:has(#inlineSlipFilters:not([hidden])){flex-wrap:wrap!important;overflow:visible!important;align-items:end!important}
+#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){display:flex!important;flex:1 1 380px!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow:visible!important;align-items:end!important}
+#adminReportToolbar #inlineSlipFilters:not([hidden]){flex:0 1 auto!important;min-width:0!important;max-width:100%!important;align-items:end!important}
+#adminReportToolbar #inlineSlipFilters .slip-filter-label{display:block!important;color:#345f52!important;font-size:11px!important;line-height:1.4!important;white-space:nowrap!important}
+#adminReportToolbar #inlineSlipFilters select{color:#234d41!important;line-height:1.4!important;text-overflow:ellipsis}
+@media(max-width:760px){
+.report-page-controls:has(#inlineSlipFilters:not([hidden])) #adminPageHeading{flex:1 0 100%!important}
+#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){flex:1 1 100%!important;width:100%!important;gap:6px!important}
+#adminReportToolbar #inlineSlipFilters:not([hidden]){flex:1 1 0!important;gap:6px!important;width:auto!important}
+#adminReportToolbar #inlineSlipFilters .slip-filter-field{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+#adminReportToolbar #inlineSlipFilters select{max-width:100%!important;width:100%!important;padding-left:7px!important;padding-right:24px!important;font-size:13px!important}
+}
+}</style>
+<style id="inline-filters-hidden-state">#adminReportToolbar #inlineSlipFilters[hidden]{display:none!important}#adminReportToolbar>button[hidden]{display:none!important}</style>
+<style id="table-header-word-wrap">
+html body table thead th,html body table thead td,
+html body #appContainer table thead th,html body #appContainer table thead td,
+html body #app table thead th,html body #bankApp table thead th,
+html body .table-container table th,html body .scroll table th{
+white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-wrap:balance;line-height:1.35!important;vertical-align:middle!important}
+html body table thead th:not([colspan]),html body #appContainer table thead th:not([colspan]),html body #app table thead th:not([colspan]),html body #bankApp table thead th:not([colspan]){max-width:150px!important}
+html body table tbody td,html body table tfoot td,
+html body #appContainer table tbody td,html body #appContainer table tfoot td,
+html body #app table tbody td,html body #app table tfoot td,
+html body #bankApp table tbody td,html body #bankApp table tfoot td{
+white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+</style>
+<style id="hide-outer-page-scrollbar">@media screen{html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}}</style>
+<style id="dense-table-layout">@media screen{
+html body .table-container table,html body .scroll table,html body #appContainer .table-container table,html body #app .scroll table,html body #bankApp .scroll table{width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important}
+html body #appContainer table th,html body #appContainer table td,html body #app table th,html body #app table td,html body #bankApp table th,html body #bankApp table td{padding:5px 7px!important;line-height:1.35!important}
+html body #appContainer table thead th,html body #app table thead th,html body #bankApp table thead th{white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-wrap:balance}
+html body #appContainer table thead th:not([colspan]),html body #app table thead th:not([colspan]),html body #bankApp table thead th:not([colspan]){max-width:120px!important}
+html body #appContainer table tbody td,html body #appContainer table tfoot td,html body #app table tbody td,html body #app table tfoot td,html body #bankApp table tbody td,html body #bankApp table tfoot td{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+html body #appContainer table td:not(.sticky-col-1):not(.sticky-col-2),html body #app .scroll table td,html body #bankApp .scroll table td{min-width:0!important}
+#dataTable thead tr:nth-child(2) th{top:var(--report-group-header-height,28px)!important}
+}</style>
+<style id="strict-dso-admin-filter-isolation">@media screen{
+html body[data-portal-menu-role="dso"] #appContainer #adminView,
+html body[data-portal-menu-role="dso"] #appContainer #adminPageHeading,
+html body[data-portal-menu-role="dso"] #appContainer #adminReportToolbar,
+html body[data-portal-menu-role="dso"] #appContainer #inlineSlipFilters,
+html body[data-portal-menu-role="dso"] #appContainer #adminFilterPanel,
+html body[data-portal-menu-role="dso"] #appContainer .report-page-controls{display:none!important;visibility:hidden!important;pointer-events:none!important}
+}</style>
+<style id="dso-breakdown-layout-fix">
+/* Keep the custom DSO selector from consuming the amount field's space. */
+html body #dsoReceivedContainer > .dynamic-row,
+html body #dsoTransferContainer > .dynamic-row{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(100px,1fr) 36px!important;
+ gap:6px!important;align-items:center!important;width:100%!important;min-width:0!important;
+}
+html body #dsoReceivedContainer > .dynamic-row > :is(select,.h360-select,input),
+html body #dsoTransferContainer > .dynamic-row > :is(select,.h360-select,input){
+ width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+}
+html body #dsoReceivedContainer > .dynamic-row > :is(.h360-select,input),
+html body #dsoTransferContainer > .dynamic-row > :is(.h360-select,input){
+ height:36px!important;min-height:36px!important;max-height:36px!important;
+ margin:0!important;padding:6px 9px!important;font:500 13px/1.35 "Segoe UI",sans-serif!important;
+ border-radius:8px!important;
+}
+html body #dsoReceivedContainer > .dynamic-row > .btn-remove-row,
+html body #dsoTransferContainer > .dynamic-row > .btn-remove-row{
+ width:36px!important;min-width:36px!important;height:36px!important;padding:0!important;margin:0!important;
+}
+</style>
+<style id="container-safe-slip-layout">
+/* Fit controls to the form/dialog width rather than the browser width. */
+html body .slip-input-group{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;
+ gap:12px!important;align-items:start!important;
+}
+html body .slip-field{min-width:0!important;max-width:100%!important}
+html body .slip-field-label{height:auto!important;min-height:32px!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:break-word!important}
+html body .slip-box-item .slip-field :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,button.h360-select){
+ width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+ height:44px!important;min-height:44px!important;margin:0!important;
+}
+html body .slip-file-wrap{width:100%!important;grid-column:auto!important}
+html body .slip-file-label{
+ height:auto!important;min-height:44px!important;line-height:1.4!important;
+ white-space:normal!important;overflow-wrap:break-word!important;
+}
+html body .slip-file-label span{min-width:0;white-space:normal!important}
+html body .slip-preview-wrap{margin-top:8px!important}
+html body .slip-manual-tools{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
+html body .slip-manual-tools :is(button,label){max-width:100%!important;white-space:normal!important;line-height:1.4!important;height:auto!important}
+html body .modal-content .admin-edit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
+html body .modal-content .form-group{min-width:0!important}
+html body .modal-content :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+</style>
+<style id="slip-account-fallback-layout">
+.slip-account-fallback[hidden]{display:none!important}
+.slip-account-fallback{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:8px;padding:8px;border:1px solid #c7dcd5;border-radius:8px;background:#fff}
+.slip-account-fallback :is(label,span){white-space:normal!important;overflow-wrap:anywhere;font-size:12px;line-height:1.5}
+.slip-account-fallback button{max-width:100%;white-space:normal;padding:8px;border:0;border-radius:6px;background:#00695c;color:white;cursor:pointer}
+</style>
+<style id="ocr-fields-without-dropdown-arrow">
+html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled{appearance:none!important;background-image:none!important}
+html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled + button.h360-select b{display:none!important}
+html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled + button.h360-select{cursor:default!important}
+</style>
+<style id="deposit-account-standard-field">
+html body .slip-account-fallback{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;gap:0!important;margin-top:12px!important;box-shadow:none!important}
+html body .slip-account-fallback > label.slip-field-label{font-size:12px!important;font-weight:700!important;line-height:1.4!important;min-height:32px!important;margin:0!important}
+html body .slip-box-item .slip-field input.slip-account-entry{padding:6px!important;border:1px solid #ccc!important;border-radius:4px!important;background:#fff!important;color:inherit!important;font-family:inherit!important;font-size:12px!important;box-shadow:none!important}
+html body .slip-account-fallback > .slip-account-feedback{margin-top:6px!important}
+html body .slip-account-fallback > .slip-account-feedback:empty{display:none!important}
+</style>
+<style id="compact-smart-dso-picker">
+/* Keep the fixed picker anchored to the viewport while it is open. */
+html body #appContainer #adminFilterPanel:has(.dso-multiselect.open){
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer{
+ position:fixed!important;right:auto!important;bottom:auto!important;min-width:0!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;
+ padding:0!important;border:1px solid #cee1da!important;border-radius:12px!important;box-shadow:0 10px 28px #164b3526!important;background:#fff!important;overflow:hidden!important;z-index:2200!important
+}
+html body #appContainer #adminFilterPanel .dso-multiselect.open #filterDsoCheckboxContainer{display:flex!important;flex-direction:column!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-header{padding:10px!important;flex:none!important;background:#f5faf8!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-title{font-size:13px!important;line-height:20px!important;margin-bottom:7px!important;align-items:center!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-title output{font-size:11px!important;white-space:nowrap!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer #dsoPickerSearch{height:36px!important;min-height:36px!important;width:100%!important;padding:7px 10px!important;font-size:14px!important;border-radius:7px!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:8px!important;min-height:0!important;max-height:none!important;overflow:auto!important;flex:1 1 auto!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer label.dso-checkbox-item{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;height:38px!important;min-height:38px!important;margin:0!important;padding:5px 7px!important;box-sizing:border-box!important;border-radius:7px!important;font-size:12px!important;line-height:20px!important;white-space:nowrap!important;font-weight:500!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer input.dso-chk{appearance:auto!important;display:inline-block!important;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;max-height:16px!important;flex:0 0 16px!important;margin:0!important;padding:0!important;border:initial!important;border-radius:3px!important;box-shadow:none!important;outline-offset:2px!important;accent-color:#087866!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropdown-actions{flex:none!important;display:flex!important;padding:8px!important;gap:6px!important}
+html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropdown-actions button{height:34px!important;min-height:34px!important;padding:5px 8px!important;font-size:12px!important;border-radius:7px!important}
+@media(max-width:480px){
+ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer #dsoPickerSearch{font-size:16px!important}
+}
+</style>
+<style>html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer label.dso-checkbox-item[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="assets/hisab360-compact-workspace.css?v=2026.11.20.48">
+<style id="admin-filter-compact-fields">
+@media screen {
+  html body #appContainer #adminFilterPanel .admin-filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html body #appContainer #adminFilterPanel:not(.is-collapsed) {
+    --admin-filter-height: 36px;
+    margin-bottom: 12px !important;
+  }
+
+  html body #appContainer #adminFilterPanel .filter-group > :is(#filterAdmin, #filterDate),
+  html body #appContainer #adminFilterPanel :is(#dsoMultiSelectToggle, .smart-period-trigger, .admin-filter-action) {
+    box-sizing: border-box;
+    width: 100% !important;
+    height: var(--admin-filter-height) !important;
+    min-height: var(--admin-filter-height) !important;
+  }
+
+  @media (max-width: 760px) {
+    html body #appContainer #adminFilterPanel:not(.is-collapsed) {
+      --admin-filter-height: 38px;
+    }
+  }
+}
+</style>
+<style id="daily-report-frozen-columns">
+@media screen {
+  /* Sticky cells cover scrolling amounts, including on striped rows. */
+  html body #appContainer #dataTable tbody td:is(.sticky-col-1,.sticky-col-2) {
+    background-color: #fff !important;
+    background-clip: border-box;
+  }
+  html body #appContainer #dataTable tbody tr:nth-child(even) td:is(.sticky-col-1,.sticky-col-2) {
+    background-color: #f4f7f6 !important;
+  }
+  html body #appContainer #dataTable tbody td.sticky-col-1[colspan="2"] {
+    background-color: #eceff1 !important;
+    white-space: nowrap;
+  }
+}
+</style>
+<style id="bank-details-frozen-dso">
+@media screen {
+  html body #appContainer #bankDetailsTable .bank-dso-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    border-right: 1px solid #b9cec2;
+    background-clip: border-box;
+  }
+  html body #appContainer #bankDetailsTable thead th.bank-dso-sticky {
+    z-index: 45 !important;
+    background-color: #37474f !important;
+  }
+  html body #appContainer #bankDetailsTable tbody td.bank-dso-sticky {
+    background-color: #fff !important;
+  }
+  html body #appContainer #bankDetailsTable tbody tr:nth-child(even) td.bank-dso-sticky {
+    background-color: #f4f7f6 !important;
+  }
+}
+</style>
+<style id="slip-approval-frozen-dso">
+@media screen {
+  html body #appContainer #adminSlipApprovalTable thead th:nth-child(3) {
+    z-index: 45 !important;
+    background-color: #00695c !important;
+    background-clip: border-box;
+  }
+  html body #appContainer #adminSlipApprovalTable tbody td:nth-child(3) {
+    background-color: #fff !important;
+    background-clip: border-box;
+  }
+  html body #appContainer #adminSlipApprovalTable tbody tr:nth-child(even) td:nth-child(3) {
+    background-color: #f4f7f6 !important;
+  }
+}
+</style>
+<style id="login-tagline-design">
+@media screen {
+  html body #loginSection .hisab-login-stage {
+    margin-bottom: 14px !important;
+  }
+  html body #loginSection .login-brand-tagline {
+    width: 100%;
+    text-align: center;
+    box-sizing: border-box;
+    margin: 0 auto 18px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 11px;
+    background: none !important;
+    box-shadow: none !important;
+    color: #171717 !important;
+    font-size: clamp(12px, 3.5vw, 14px) !important;
+    font-family: 'Nirmala UI', 'Noto Sans Bengali', 'Vrinda', sans-serif;
+    font-weight: 600 !important;
+    line-height: 1.85 !important;
+  }
+  html body #loginSection .login-brand-tagline span {
+    color: inherit !important;
+    font-weight: inherit;
+  }
+}
+@media screen {
+  @supports (background-clip: text) {
+    html body #loginSection .login-brand-tagline .login-tagline-gradient {
+      background-image: linear-gradient(105deg, #171717 8%, #493600 40%, #866000 73%, #956900 100%);
+      background-clip: text;
+      color: transparent !important;
+    }
+  }
+}
+</style>
+<style id="login-small-screen-layout">
+@media screen {
+  html body #passwordGate {
+    box-sizing: border-box;
+    overflow-y: auto;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  }
+  html body #passwordGate > div {
+    box-sizing: border-box;
+    flex: 0 1 440px;
+    min-width: 0;
+    margin: auto;
+    padding: clamp(14px, 4vw, 20px) !important;
+    overflow-wrap: anywhere;
+  }
+  html body #passwordGate h2 { font-size: clamp(1rem, 4.6vw, 1.35rem); line-height: 1.4; }
+  html body #passwordGate input { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 16px; }
+  html body #passwordGate button { max-width: 100%; white-space: normal; }
+}
+@media screen and (max-width: 480px), screen and (max-height: 520px) {
+  html body.login-design-visible { padding: 12px !important; }
+  html body.login-design-visible #loginSection.login-box {
+    width: 100% !important;
+    max-width: 390px !important;
+    min-width: 0 !important;
+    margin: clamp(0px, 3svh, 16px) auto 12px !important;
+    padding: clamp(14px, 4.5vw, 24px) !important;
+  }
+  html body #loginSection .login-field > input { min-width: 0; max-width: 100%; font-size: 16px !important; }
+  html body #loginSection .login-brand-tagline { overflow-wrap: anywhere; }
+}
+</style>
+<style id="login-cash-flow-theme">
+  html body.login-design-visible {
+    padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left)) !important;
+  }
+  html body.login-design-visible #loginSection.login-box {
+    width: min(100%, 390px) !important;
+    max-width: 100% !important;
+    margin: 0 auto 10px !important;
+    --login-control-width: 320px;
+    --login-control-height: 44px;
+    padding: clamp(12px, 4vw, 28px) clamp(12px, 4vw, 24px) 16px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  html body.login-design-visible #loginSection .login-field {
+    width: 100% !important;
+    max-width: var(--login-control-width) !important;
+    margin: 0 auto 16px !important;
+  }
+  html body.login-design-visible #loginSection .login-field > input,
+  html body.login-design-visible #loginSection #loginBtn {
+    box-sizing: border-box;
+    height: var(--login-control-height) !important;
+    min-height: var(--login-control-height) !important;
+    border-radius: 10px !important;
+    padding-block: 7px !important;
+    line-height: 24px !important;
+  }
+  html body.login-design-visible #loginSection .login-field > input {
+    font-size: 16px !important;
+    background: linear-gradient(150deg, #ffffffd1, #f0faf85c 54%, #cfe9e469) !important;
+    border: 1px solid #6f9c9066 !important;
+    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #60958724, 0 4px 12px #23473e18 !important;
+    color: #173c32;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  html body.login-design-visible #loginSection .login-field > input::placeholder {
+    color: #4d685f;
+    opacity: 1;
+  }
+  html body.login-design-visible #loginSection .login-field > input:focus {
+    border-color: #167454 !important;
+    box-shadow: inset 0 1px 1px #ffffffe6, 0 0 0 3px #19846838 !important;
+  }
+  html body.login-design-visible #loginSection .login-field-icon {
+    top: auto !important;
+    bottom: calc(var(--login-control-height) / 2);
+    transform: translateY(50%);
+    color: #406b5e;
+  }
+  html body.login-design-visible #loginSection .login-field > input:autofill {
+    -webkit-text-fill-color: #173c32;
+  }
+  html body.login-design-visible #loginSection #loginBtn {
+    width: min(100%, var(--login-control-width)) !important;
+    margin-inline: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 1px solid #56897580 !important;
+    color: #174837 !important;
+  }
+  html body.login-design-visible #loginSection #loginBtn:is(:hover, :focus-visible):not(:disabled) {
+    background: #e4f3ec !important;
+    border-color: #167454 !important;
+    color: #104433 !important;
+  }
+  @media screen and (max-height: 560px) {
+    html body.login-design-visible #loginSection.login-box {
+      padding-top: 8px !important;
+      margin-bottom: 4px !important;
+    }
+    html body.login-design-visible #loginSection .hisab-login-stage {
+      width: 150px !important;
+      margin-bottom: 6px !important;
+    }
+    html body.login-design-visible #loginSection .login-brand-tagline {
+      margin-bottom: 8px !important;
+    }
+    html body.login-design-visible #loginSection .login-field {
+      margin-bottom: 8px !important;
+    }
+    html body.login-design-visible #loginSection #loginBtn {
+      margin-top: 10px !important;
+    }
+    body.login-design-visible #loginCashFlow { margin-bottom: 8px; }
+  }
+  @media print {
+    html body.login-design-visible { background: #fff !important; }
+    body.login-design-visible #loginCashFlow { display: none; }
+  }
+</style>
 </head>
 <body>
+<script>document.body.classList.add('login-design-visible');</script>
 
 
   <!-- LOGIN SECTION -->
@@ -1440,63 +2073,11 @@ html body #adminTabNav .main-menu-icon,html body #dsoTabNav .dso-menu-icon,html 
     </div>
   </div>
 
-<style>
-#editModal .modal-content{width:min(94vw,680px);max-height:90vh;overflow:auto}
-.admin-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.admin-dso-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:8px;align-items:end;margin:8px 0}
-.admin-dso-row input,.admin-dso-row select{width:100%;min-width:0;box-sizing:border-box}
-.admin-dso-row .form-group{margin:0}.admin-dso-row button{height:38px;border:0;border-radius:8px;background:#ffebee;color:#b71c1c;cursor:pointer}
-.admin-breakdown-add{border:1px solid #bad5d0;border-radius:8px;padding:7px 12px;background:#fff;color:#00695c;cursor:pointer}
-@media(max-width:440px){.admin-edit-grid{grid-template-columns:1fr}.admin-dso-row{gap:5px}}
-</style>
-<style>
-#adminFilterPanel #dsoMultiSelectToggle{display:flex;align-items:center;gap:5px;padding-right:30px!important;border-radius:9px!important;font-weight:500;transition:border-color .15s,box-shadow .15s}
-#adminFilterPanel #dsoMultiSelect.open #dsoMultiSelectToggle{border-color:#008577!important;box-shadow:0 0 0 3px #00857714}
-#adminFilterPanel .dso-multiselect-toggle::after{content:'⌄';font-size:18px;color:#287669;right:10px}
-#adminFilterPanel .dso-multiselect.open .dso-multiselect-toggle::after{content:'⌃'}
-#adminFilterPanel .dso-summary-chip{display:inline-block;padding:2px 7px;border-radius:5px;background:#e6f4ee;color:#17634e;font-size:11px;line-height:18px}
-#adminFilterPanel .dso-summary-count{margin-left:auto;padding:2px 7px;border-radius:12px;background:#087866;color:white;font-size:10px;line-height:17px}
-#adminFilterPanel #filterDsoCheckboxContainer{width:100%;min-width:220px;max-width:calc(100vw - 42px);top:calc(100% + 7px);max-height:none;padding:0;border:1px solid #d5e5df;border-radius:12px;box-shadow:0 14px 38px #133e3626;overflow:hidden;z-index:600}
-#adminFilterPanel .dso-picker-header{padding:11px 11px 9px;background:linear-gradient(135deg,#f0f8f4,#fff);border-bottom:1px solid #e6eeea}
-#adminFilterPanel .dso-picker-title{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:#205d4d;margin-bottom:8px}
-#adminFilterPanel .dso-picker-title output{font-size:10px;color:#648077;font-weight:400}
-#adminFilterPanel #dsoPickerSearch{height:32px!important;min-height:32px!important;border:1px solid #d5e4de!important;border-radius:7px!important;background:white!important;font-size:12px!important;box-shadow:none!important}
-#adminFilterPanel .dso-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#adminFilterPanel .dso-checkbox-item{display:flex;align-items:center;justify-content:flex-start;gap:7px;margin:0;min-height:36px;padding:7px 8px;border:1px solid #e0e9e4;border-radius:7px;color:#455f55;background:#fff;font-size:12px;letter-spacing:0;transition:background .12s,border-color .12s}
-#adminFilterPanel .dso-checkbox-item::after{content:none!important}
-#adminFilterPanel .dso-checkbox-item:hover{border-color:#80b7a5;background:#f4faf6}
-#adminFilterPanel .dso-checkbox-item.is-selected{background:#e8f6ef;border-color:#63aa8d;color:#075d43;font-weight:600}
-#adminFilterPanel #filterDsoCheckboxContainer input.dso-chk{width:15px!important;height:15px!important;min-height:15px!important;flex:0 0 15px;margin:0!important;padding:0!important;box-shadow:none!important;accent-color:#087866;cursor:pointer}
-#adminFilterPanel .dso-checkbox-item[hidden]{display:none!important}
-#adminFilterPanel .dso-picker-empty{grid-column:1/-1;text-align:center;padding:16px 4px;font-size:12px;color:#789085}
-#adminFilterPanel .dso-dropdown-actions{position:static;gap:7px;padding:9px 10px;background:#f8fbf9;border-top:1px solid #e2ece6}
-#adminFilterPanel .dso-dropdown-actions button{border-radius:6px;padding:7px 8px;min-height:30px;font-size:11px;font-weight:500}
-#adminFilterPanel .dso-select-all-btn{background:#087866}#adminFilterPanel .dso-clear-all-btn{background:#edf2ef;color:#496258;border:1px solid #d9e4dd}
-@media(max-width:480px){#adminFilterPanel #filterDsoCheckboxContainer{max-width:100%;min-width:0}#adminFilterPanel .dso-picker-grid{max-height:205px}}
-</style>
-<style>
-html body select,html body #adminFilterPanel .filter-group select,html body .filter-panel .filter-group select,html body #app select,html body #bankApp select{
--webkit-appearance:none!important;appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%234b7065' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:12px 12px!important;padding-right:30px!important;cursor:pointer}
-html body select[multiple],html body select[size]:not([size="1"]){background-image:none!important;padding-right:10px!important;cursor:default}
-@media(forced-colors:active){html body select,html body #adminFilterPanel .filter-group select,html body .filter-panel .filter-group select,html body #app select,html body #bankApp select{appearance:auto!important;background-image:none!important}}
-</style>
-<style>
-#dataTable .dso-breakdown-hidden,#dataTable .daily-report-status-hidden{display:none!important}
-#adminFilterPanel #dsoMultiSelectToggle::after{content:''!important;width:12px;height:12px;right:10px;top:50%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%234b7065' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:12px 12px;transform:translateY(-50%)}
-#adminFilterPanel .dso-multiselect.open #dsoMultiSelectToggle::after{transform:translateY(-50%) rotate(180deg)}
-</style>
-<style id="slip-approval-filter-design">
-#adminPageSlipApproval .slip-approval-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;width:fit-content;max-width:100%;padding:0;margin:0 0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none}
-#adminPageSlipApproval .slip-filter-field{display:flex;flex-direction:column;gap:6px;margin:0;min-width:160px;flex:1 1 160px}
-#adminPageSlipApproval .slip-filter-field:last-child{min-width:210px;flex-basis:210px}
-#adminPageSlipApproval .slip-filter-label{display:flex;align-items:center;gap:6px;font-size:11.5px;line-height:1.3;font-weight:600;color:#517163;letter-spacing:.12px;padding-left:2px}
-#adminPageSlipApproval .slip-filter-label::before{content:'';width:5px;height:5px;border-radius:50%;background:#84b49d}
-html body #adminPageSlipApproval .slip-filter-field select{display:block;width:100%;min-width:0;box-sizing:border-box;height:38px!important;min-height:38px!important;padding:8px 32px 8px 11px!important;border:1px solid #c5d9cd!important;border-radius:8px!important;background-color:#fff!important;color:#224c3b;font-family:inherit;font-size:13px;line-height:1.4;font-weight:500;box-shadow:0 1px 2px #1d4b3210;transition:border-color .15s,box-shadow .15s;cursor:pointer}
-html body #adminPageSlipApproval .slip-filter-field select:hover{border-color:#75aa8e!important}
-html body #adminPageSlipApproval .slip-filter-field select:focus{outline:0;border-color:#16825e!important;box-shadow:0 0 0 3px #16825e15}
-@media(max-width:520px){#adminPageSlipApproval .slip-approval-filters{width:100%;gap:10px;padding:0}#adminPageSlipApproval .slip-filter-field,#adminPageSlipApproval .slip-filter-field:last-child{min-width:0;flex:1 1 0}html body #adminPageSlipApproval .slip-filter-field select{font-size:13px}}
-@media(max-width:320px){#adminPageSlipApproval .slip-approval-filters{flex-direction:column;align-items:stretch}#adminPageSlipApproval .slip-filter-field,#adminPageSlipApproval .slip-filter-field:last-child{flex:auto}}
-</style>
+
+
+
+
+
   <!-- EDIT MODAL FOR ADMIN -->
   <div id="editModal" class="modal-overlay">
     <div class="modal-content">
@@ -2230,7 +2811,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.21.2';
+    const APP_RELEASE_VERSION = '2026.12.21.3';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7195,7 +7776,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
  window.addEventListener('online',function(){if(!started&&!injected)boot();});boot();
 })();
 </script>
-<script>document.getElementById("hisabHeaderLogo").src=document.getElementById("hisabLoginLogo").src;</script><script>window.addEventListener('beforeprint',()=>{document.querySelectorAll('.print-action-column').forEach(c=>c.classList.remove('print-action-column'));document.querySelectorAll('table').forEach(table=>{const hidden=new Set(),cells=[],grid=[];[...table.rows].forEach((row,r)=>{let col=0;for(const cell of row.cells){while(grid[r]?.[col])col++;const w=cell.colSpan||1,h=cell.rowSpan||1;cells.push({cell,col,w});if(cell.tagName==='TH'&&/^(edit|সম্পাদনা)$/i.test(cell.textContent.trim()))for(let c=col;c<col+w;c++)hidden.add(c);for(let rr=r;rr<r+h;rr++){grid[rr]||=[];for(let c=col;c<col+w;c++)grid[rr][c]=true;}col+=w;}});cells.forEach(({cell,col,w})=>{if([...Array(w)].every((_,i)=>hidden.has(col+i)))cell.classList.add('print-action-column');});});});</script><script src="assets/hisab360-date-picker-v2.js?v=2026111106"></script><style>@media screen{[data-duplicate-page-heading]{display:none!important}}</style><script>
+<script>document.getElementById("hisabHeaderLogo").src=document.getElementById("hisabLoginLogo").src;</script><script>window.addEventListener('beforeprint',()=>{document.querySelectorAll('.print-action-column').forEach(c=>c.classList.remove('print-action-column'));document.querySelectorAll('table').forEach(table=>{const hidden=new Set(),cells=[],grid=[];[...table.rows].forEach((row,r)=>{let col=0;for(const cell of row.cells){while(grid[r]?.[col])col++;const w=cell.colSpan||1,h=cell.rowSpan||1;cells.push({cell,col,w});if(cell.tagName==='TH'&&/^(edit|সম্পাদনা)$/i.test(cell.textContent.trim()))for(let c=col;c<col+w;c++)hidden.add(c);for(let rr=r;rr<r+h;rr++){grid[rr]||=[];for(let c=col;c<col+w;c++)grid[rr][c]=true;}col+=w;}});cells.forEach(({cell,col,w})=>{if([...Array(w)].every((_,i)=>hidden.has(col+i)))cell.classList.add('print-action-column');});});});</script><script src="assets/hisab360-date-picker-v2.js?v=2026111106"></script><script>
 (function(){
  const normalize=text=>String(text||'').normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
  let queued=false;
@@ -7203,24 +7784,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
  const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(sync);}};
  new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});sync();
 })();
-</script><style id="icon-sidebar-layout">
-#hisabSideMenu{position:fixed;inset:0 auto 0 0;width:54px;padding:12px 7px;box-sizing:border-box;background:linear-gradient(180deg,#deedf0,#d0e5e9);border-right:1px solid #bfd9de;z-index:10001;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overflow-x:hidden;transition:width .18s,box-shadow .18s;scrollbar-width:thin}#hisabSideMenu[hidden]{display:none!important}#hisabSideMenu.expanded{width:250px;box-shadow:8px 0 28px #163e491a}#hisabSideMenu button{display:flex;align-items:center;justify-content:center;gap:11px;flex-shrink:0;width:40px;min-height:40px;margin:0;padding:9px;border:0;border-radius:11px;background:transparent;color:#284c59;font:600 12px/1.45 'Segoe UI',sans-serif;text-align:left;cursor:pointer;box-shadow:none;box-sizing:border-box}#hisabSideMenu.expanded button{width:100%;justify-content:flex-start}#hisabSideMenu button:hover{background:#ffffffb8;color:#173e52}#hisabSideMenu button.active{background:#f5fcff;color:#164e68;box-shadow:inset 3px 0 #438ba3}#hisabSideMenu button:focus-visible{outline:2px solid #287eac;outline-offset:-2px}#hisabSideMenu .rail-icon{display:flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;background:none!important}#hisabSideMenu svg{width:21px;height:21px;stroke-width:1.9;filter:drop-shadow(0 1px 0 #ffffffb3)}#hisabSideMenu .rail-label{display:none;min-width:0;overflow-wrap:anywhere}#hisabSideMenu.expanded .rail-label{display:block}#hisabSideMenu .rail-arrow{display:none;margin-left:auto;flex:0 0 auto;font-size:17px;color:#6c8c9c}#hisabSideMenu.expanded .rail-arrow{display:block}#hisabSideMenu .rail-items{display:flex;flex-direction:column;gap:3px;padding-top:9px;border-top:1px solid #b4d4dc}#hisabSideMenu .rail-subtree{display:none;margin:3px 0 6px 17px;padding-left:9px;border-left:1px solid #aeced8}#hisabSideMenu.expanded .rail-subtree{display:flex;flex-direction:column;gap:3px}#hisabSideMenu .rail-subtree button{min-height:37px;padding:7px 8px;gap:8px;font-size:11.5px;border-radius:9px}#hisabSideMenu .rail-subtree .rail-icon{width:19px;flex-basis:19px;height:19px}#hisabSideMenu .rail-subtree svg{width:18px;height:18px}#hisabSideMenu .rail-subtree .rail-subtree{margin-left:11px;padding-left:6px}#hisabSideMenu .rail-loading{padding:8px;color:#607d89;font-size:11px}body.has-icon-sidebar{padding-left:64px!important}body.has-icon-sidebar.sidebar-pinned{padding-left:260px!important}body.has-icon-sidebar #adminTabNav,body.has-icon-sidebar #dsoTabNav{display:none!important}body.has-icon-sidebar #appContainer{width:100%;max-width:100%;box-sizing:border-box}body.has-icon-sidebar .portal-sticky-top{position:relative!important;top:auto!important}@media(max-width:760px){#hisabSideMenu{width:48px;padding:10px 4px}body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:56px!important}#hisabSideMenu.expanded{width:min(250px,85vw)}body.has-icon-sidebar #appContainer{padding:8px!important}body.has-icon-sidebar .header-bar{gap:5px!important}}@media(prefers-reduced-motion:reduce){#hisabSideMenu{transition:none}}@media print{#hisabSideMenu{display:none!important}body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:0!important}}
-#hisabMenuBackdrop{position:fixed;inset:0;z-index:10000;background:#173c4b33;touch-action:manipulation}#hisabMenuBackdrop[hidden]{display:none!important}@media(max-width:760px),(pointer:coarse){#hisabSideMenu button,#hisabSideMenu .rail-subtree button{min-height:44px}#hisabSideMenu{height:100dvh;max-height:100%;-webkit-overflow-scrolling:touch}}@media print{#hisabMenuBackdrop{display:none!important}}</style><style id="mobile-drawer-menu">
-#hisabMobileMenuBar{display:none}
-@media(max-width:760px){
-body.has-icon-sidebar,body.has-icon-sidebar.sidebar-pinned{padding-left:8px!important;padding-right:8px!important}
-#hisabSideMenu{width:min(320px,90vw)!important;padding:14px 12px!important;transform:translateX(-105%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:none;border-radius:0 20px 20px 0;background:#f4fafb}
-#hisabSideMenu.expanded{transform:translateX(0);visibility:visible;box-shadow:12px 0 36px #183e4b26}
-#hisabSideMenu button{width:100%!important;justify-content:flex-start!important;min-height:46px!important;padding:11px!important;font-size:13px!important;border-radius:11px}
-#hisabSideMenu .rail-label,#hisabSideMenu .rail-arrow{display:block!important}
-#hisabSideMenu .rail-subtree button{font-size:12px!important;min-height:44px!important;padding:9px!important}
-#hisabSideMenu .rail-items{gap:4px;border-top-color:#dce9ed}
-body.has-icon-sidebar #hisabMobileMenuBar{display:flex;align-items:center;gap:12px;min-height:54px;padding:5px 0 9px;border-bottom:1px solid #e4ecef;margin-bottom:9px;box-sizing:border-box}
-#hisabMobileMenuBar>button{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;min-height:42px;border:0;border-radius:10px;background:#e8f3f5;color:#245368;font:650 13px/1.4 'Segoe UI',sans-serif;box-shadow:none;flex-shrink:0}
-#hisabMobileMenuBar svg{width:20px;height:20px}#hisabMobileMenuBar>span{font-size:12px;font-weight:600;color:#4c6671;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-}
-@media(prefers-reduced-motion:reduce){#hisabSideMenu{transition:none!important}}@media print{#hisabMobileMenuBar{display:none!important}}
-</style><script>
+</script><script>
 (function(){
  const app=document.getElementById('appContainer');if(!app)return;
  const rail=document.createElement('nav');rail.id='hisabSideMenu';rail.hidden=true;rail.setAttribute('aria-label','App menu');
@@ -7264,98 +7828,7 @@ body.has-icon-sidebar #hisabMobileMenuBar{display:flex;align-items:center;gap:12
 })();
 </script>
 <script>(()=>{const heading=document.getElementById('adminPageHeading'),toolbar=document.getElementById('adminReportToolbar');if(heading&&toolbar){const row=document.createElement('div');row.className='report-page-controls';heading.before(row);row.append(heading,toolbar);}})();</script><script src="assets/hisab360-integrity-monitor.js?v=2026111111"></script><script src="assets/hisab360-backup-status.js?v=2026122102"></script></body>
-</html>
-<style id="mobile-menu-row-alignment">
-@media screen and (max-width:760px){
-#hisabSideMenu{padding:12px!important;gap:8px!important;align-items:stretch!important}
-#hisabSideMenu button,#hisabSideMenu.expanded button{display:grid!important;grid-template-columns:24px minmax(0,1fr) 16px!important;align-items:center!important;justify-content:initial!important;column-gap:12px!important;width:100%!important;min-height:44px!important;padding:10px 12px!important;margin:0!important;line-height:1.4!important;text-align:left!important}
-#hisabSideMenu>button{min-height:48px!important;align-self:stretch!important;margin-top:0!important}
-#hisabSideMenu .rail-icon{grid-column:1;width:24px!important;height:24px!important;min-width:24px;justify-self:center;align-self:center}
-#hisabSideMenu .rail-icon svg{display:block;width:21px!important;height:21px!important;margin:0!important}
-#hisabSideMenu .rail-label{grid-column:2;display:block!important;align-self:center;min-width:0;line-height:1.4!important;padding:0!important;margin:0!important;overflow-wrap:normal;word-break:normal}
-#hisabSideMenu .rail-arrow{grid-column:3;justify-self:center;align-self:center;margin:0!important;line-height:1!important}
-#hisabSideMenu .rail-items{gap:2px!important;padding-top:8px!important}
-#hisabSideMenu .rail-subtree{margin:2px 0 4px 12px!important;padding-left:8px!important;gap:2px!important}
-#hisabSideMenu .rail-subtree button{grid-template-columns:24px minmax(0,1fr) 16px!important;padding:9px 8px!important;min-height:42px!important}
-}
-</style><style id="mobile-menu-divider-alignment">@media screen and (max-width:760px){#hisabSideMenu .rail-items{position:relative;border-top:0!important;padding-top:9px!important}#hisabSideMenu .rail-items:before{content:"";position:absolute;top:0;left:12px;right:12px;height:1px;background:#dce9ed;pointer-events:none}}</style>
-<style id="hisab360-responsive-layout">
-/* Shared layout for portal and embedded Investment. Financial behaviour is unchanged. */
-@media screen {
-html{width:100%;scroll-padding-top:12px}
-body{min-width:0}
-#appContainer,#adminView,#dsoView,#adminPageReport,#adminPageInvestment,#app,#bankApp,#content,#bankContent,.card,.working-level,.finance-section,fieldset{min-width:0;max-width:100%;box-sizing:border-box}
-#investmentFrame{width:100%;max-width:100%;min-width:0}
-.table-container,.scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-#adminFilterPanel:not(.is-collapsed){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(145px,190px))!important;justify-content:start!important;align-items:end!important;gap:7px!important;padding:9px!important;width:100%!important;min-width:0!important}
-#adminFilterPanel .filter-group,#adminFilterPanel.group-admin-filter .filter-group{width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;grid-column:auto!important;margin:0!important;gap:3px!important}
-#adminFilterPanel .filter-group label{font-size:11px!important;line-height:1.35!important;margin:0!important}
-#adminFilterPanel .filter-group input:not(.smart-period-source),#adminFilterPanel .filter-group select,#adminFilterPanel .dso-multiselect-toggle{min-width:0!important;width:100%!important;height:36px!important;min-height:36px!important;padding:6px 8px!important;font-size:12px!important;line-height:1.3!important}
-#adminFilterPanel .dso-multiselect{height:auto!important;min-width:0!important}
-#adminFilterPanel .admin-filter-action{width:auto!important;min-width:0!important;min-height:36px!important;height:auto!important;max-width:100%!important;margin:0!important;padding:7px 10px!important;font-size:12px!important;line-height:1.35!important;justify-content:center!important;grid-column:auto!important}
-.report-filter,.bank-filters{display:flex!important;flex-wrap:wrap!important;align-items:end!important;justify-content:flex-start;gap:7px!important;padding:8px!important;margin-bottom:10px!important;min-width:0!important;max-width:100%;overflow:visible!important}
-.report-filter>*,.bank-filters>*{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;margin:0!important}
-.report-filter>.field,.report-filter>.bank-field,.bank-filters>.bank-field{flex:0 1 180px!important;width:180px!important;min-width:0!important;gap:3px!important}
-.report-filter label,.bank-filters label{font-size:11px!important;line-height:1.35!important;margin:0 0 3px!important}
-.report-filter input:not(.smart-period-source),.report-filter select,.bank-filters input:not(.smart-period-source),.bank-filters select{width:100%!important;max-width:190px!important;min-width:0!important;height:36px!important;min-height:36px!important;padding:6px 8px!important;font-size:12px!important;line-height:1.3!important;box-sizing:border-box!important}
-.report-filter button,.bank-filters button{min-width:0!important;min-height:36px!important;height:auto!important;padding:7px 10px!important;font-size:12px!important;line-height:1.35!important;margin:0!important;white-space:nowrap!important}
-.report-filter .smart-period-wrapper,.bank-filters .smart-period-wrapper,#adminFilterPanel .smart-period-wrapper{width:180px!important;max-width:100%!important;min-width:0!important;flex:0 1 180px!important}
-#adminFilterPanel .smart-period-wrapper,.bank-field .smart-period-wrapper,.field .smart-period-wrapper{width:100%!important;flex:none!important}
-.report-filter .smart-period-trigger,.bank-filters .smart-period-trigger,#adminFilterPanel .smart-period-trigger{min-height:36px!important;height:36px!important;padding:6px 8px!important;font-size:12px!important;gap:6px!important}
-.smart-period-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.report-page-controls,#adminReportToolbar,.report-actions,.report-export-actions{min-width:0;max-width:100%;gap:6px!important;scrollbar-width:thin}
-#adminReportToolbar>button:not([hidden]),#adminFilterToggle:not([hidden]){min-height:34px!important;padding:6px 10px!important;font-size:12px!important;line-height:1.35!important}
-.modal-content,.cheque-dialog{box-sizing:border-box;max-width:min(650px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
-input,select,textarea{max-width:100%;box-sizing:border-box}
 
-#adminPageSettings,#dsoPageSettings,.portal-user-management,.user-management-grid,.user-management-grid>label{min-width:0;max-width:100%;overflow-wrap:anywhere}
-#adminPageSettings div:has(>input){flex-wrap:wrap!important;gap:8px!important}
-#adminPageSettings input,#adminPageSettings select,#dsoPageSettings input{min-width:0!important;max-width:100%!important}
-#adminPageSettings div>input{flex:1 1 160px!important}
-@media(max-width:760px){
-#adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;padding:8px!important}
-#adminFilterPanel .filter-group input:not(.smart-period-source),#adminFilterPanel .filter-group select{font-size:16px!important}
-#adminFilterPanel .admin-filter-action{width:100%!important;min-height:38px!important;font-size:11px!important;padding:6px!important}
-.report-filter>.field,.report-filter>.bank-field,.bank-filters>.bank-field{flex:1 1 calc(50% - 4px)!important;width:auto!important;max-width:210px!important}
-.report-filter input:not(.smart-period-source),.report-filter select,.bank-filters input:not(.smart-period-source),.bank-filters select{font-size:16px!important;max-width:100%!important;height:38px!important;min-height:38px!important}
-.report-filter .smart-period-trigger,.bank-filters .smart-period-trigger,#adminFilterPanel .smart-period-trigger{min-height:38px!important;height:38px!important}
-.report-filter button,.bank-filters button{min-height:38px!important}
-.fields,.bank-form,.repeat-row,.report-detail-grid{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.fields>*,.bank-form>*,.repeat-row>*{min-width:0;max-width:100%}
-.header-bar .header-actions{min-width:0;flex-wrap:wrap}
-#appContainer.container{padding:10px!important}
-#adminPageHeading strong,#investmentPageHeading strong{font-size:15px}
-}
-@media(max-width:400px){
-.fields,.bank-form,.repeat-row,.report-detail-grid{grid-template-columns:minmax(0,1fr)!important}
-#appContainer.container{padding:8px!important}
-.report-filter,.bank-filters{gap:6px!important;padding:7px!important}
-.modal-content,.cheque-dialog{padding:12px!important}
-}
-@media(max-width:330px){#adminFilterPanel:not(.is-collapsed){grid-template-columns:minmax(0,1fr)!important}}
-}
-</style>
-
-<style id="report-table-readability">
-@media screen{
-#adminPageHeading strong:focus,#investmentPageHeading strong:focus{outline:none!important;box-shadow:none!important}
-.table-container table,.scroll table{width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important}
-.table-container th,.table-container td,.scroll th,.scroll td{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;max-width:none!important;line-height:1.45!important;font-variant-numeric:tabular-nums}
-#bankApp .scroll th,#bankApp .scroll td{font-size:12px!important;padding:8px 10px!important}
-.table-container,.scroll{overflow-x:auto!important;scrollbar-width:thin;touch-action:pan-x pan-y}
-@media(max-width:760px){.scroll th,.scroll td,.table-container th,.table-container td{font-size:12px!important;padding:8px!important}}
-}
-</style>
-
-<style id="mobile-menu-header-alignment">
-@media(max-width:760px){
-body.has-icon-sidebar .header-bar{align-items:center!important}
-body.has-icon-sidebar #hisabMobileMenuBar{align-self:center!important}
-#hisabSideMenu{padding-top:0!important;gap:0!important}
-#hisabSideMenu>button:first-child{height:var(--menu-header-bottom,64px)!important;min-height:var(--menu-header-bottom,64px)!important;padding-top:var(--menu-header-top,0px)!important;padding-bottom:0!important;border-radius:0!important}
-#hisabSideMenu>.rail-items{margin-top:0!important}
-}
-</style>
 <script>
 (function(){
  const header=document.querySelector('#appContainer .header-bar');
@@ -7377,65 +7850,19 @@ body.has-icon-sidebar #hisabMobileMenuBar{align-self:center!important}
 })();
 </script>
 
-<style id="dso-original-menu">body[data-portal-menu-role="dso"] #hisabSideMenu,body[data-portal-menu-role="dso"] #hisabMobileMenuBar,body[data-portal-menu-role="dso"] #adminTabNav{display:none!important}body[data-portal-menu-role="dso"] #dsoTabNav{display:grid!important}body[data-portal-menu-role="dso"]{padding-left:0!important}</style>
-
-<style id="dso-minimal-labels">#dsoHistoryTitle{display:none!important}#dsoPageReport>div:first-child{display:block!important}#dsoPageReport>div:first-child>div:first-child{display:none!important}#dsoPageReport>div:first-child>div:last-child{justify-content:flex-start!important;gap:6px!important;width:100%;min-width:0}#dsoPageReport .smart-period-wrapper{flex:0 1 200px!important;width:200px!important;max-width:100%!important}#dsoPageReport .smart-period-trigger{min-height:38px!important;height:38px!important;padding:6px 9px!important}#dsoPageReport .btn-reset{min-height:38px;padding:6px 10px;font-size:12px}</style>
-
-<style id="dso-colourful-menus">
-@media screen{
-#dsoTabNav #tabDsoFormBtn{--menu-colour:#1764bf;--menu-tint:#edf5ff;--menu-line:#c6dcfa;--menu-end:#3185df}
-#dsoTabNav #tabDsoSlipBtn{--menu-colour:#087d70;--menu-tint:#eaf9f4;--menu-line:#b9e5d7;--menu-end:#12a58c}
-#dsoTabNav #tabDsoReportBtn{--menu-colour:#7945b3;--menu-tint:#f5efff;--menu-line:#ddcaf5;--menu-end:#a269d7}
-#dsoTabNav #tabDsoSettingsBtn{--menu-colour:#a65c08;--menu-tint:#fff5e7;--menu-line:#f3d6a9;--menu-end:#d78420}
-#dsoTabNav>.tab-btn{background:var(--menu-tint)!important;color:var(--menu-colour)!important;border:1px solid var(--menu-line)!important;box-shadow:0 2px 6px #173e3210!important;border-radius:10px!important}
-#dsoTabNav>.tab-btn .dso-menu-icon{background:none!important;color:var(--menu-colour)!important;box-shadow:none!important}
-#dsoTabNav>.tab-btn .dso-menu-icon svg{stroke-width:2!important}
-#dsoTabNav>.tab-btn:hover{border-color:var(--menu-colour)!important;box-shadow:0 3px 9px #173e3218!important}
-#dsoTabNav>.tab-btn.active{background:linear-gradient(115deg,var(--menu-colour),var(--menu-end))!important;color:#fff!important;border-color:var(--menu-colour)!important;box-shadow:0 4px 10px #173e3224!important}
-#dsoTabNav>.tab-btn.active .dso-menu-icon{color:#fff!important;background:none!important}
-#dsoTabNav>.tab-btn:focus-visible{outline:2px solid var(--menu-colour)!important;outline-offset:2px}
-}
-</style>
-
-<style id="dso-only-controls">
-body[data-portal-menu-role="dso"] #adminView,body[data-portal-menu-role="dso"] #adminPageHeading,body[data-portal-menu-role="dso"] #adminReportToolbar,body[data-portal-menu-role="dso"] #adminFilterPanel,body[data-portal-menu-role="dso"] #editModal{display:none!important}
 
 
 
 
-</style>
 
-<style id="compact-app-spacing">
-@media screen{
-#appContainer.container{padding:10px 12px!important}
-#appContainer .header-bar{margin-bottom:8px!important;padding-bottom:8px!important;gap:6px!important}
-#appContainer .portal-sticky-top{margin-bottom:6px!important;padding-top:0!important;padding-bottom:0!important}
-#appContainer .hisab-header-brand{gap:4px!important}
-#appContainer #portalTitle{margin-top:2px!important;line-height:1.35!important}
-#appContainer #dsoTabNav{margin-top:6px!important;margin-bottom:6px!important;padding:4px!important;gap:4px!important}
-#appContainer .section-box{padding:10px!important;margin-top:6px!important;margin-bottom:8px!important}
-#appContainer .section-title{margin-bottom:6px!important;padding-bottom:5px!important}
-#appContainer .form-group{margin-bottom:6px!important}
-#appContainer .form-row{gap:8px!important;margin-bottom:6px!important}
-#appContainer .report-page-controls{margin:5px 0 7px!important;gap:8px!important}
-#appContainer #adminPageHeading{padding:4px 0!important}
-#app .card,#bankApp .card{padding:10px!important;margin:8px 0!important}
-#app .working-level{padding:10px!important;margin:10px 0!important}
-#app .finance-section{padding:8px!important;margin:8px 0!important}
-#app .fields,#bankApp .bank-form{gap:8px!important}
-#app .repeat-row{padding:6px 0!important}
-#app .card h2,#bankApp .card h2{margin-bottom:8px!important}
-#investmentPageHeading:not([hidden]){padding:4px 0!important;margin-bottom:6px!important}
-.report-filter,.bank-filters{margin-bottom:7px!important;padding:7px!important}
-.report-export-actions{margin-bottom:7px!important;gap:6px!important}
-.portal-footer,.investment-footer{padding:8px!important;margin-top:10px!important}
-@media(max-width:760px){#appContainer.container{padding:6px 8px!important}body.has-icon-sidebar #appContainer.container{padding:6px!important}#appContainer .section-box{padding:8px!important}#app .card,#bankApp .card{padding:8px!important;margin:6px 0!important}#app .working-level{padding:8px!important;margin:8px 0!important}}
-}
-</style>
 
-<style id="admin-footer-text-size">@media screen{body[data-portal-menu-role="admin"]>.portal-footer{display:table!important;width:fit-content!important;max-width:calc(100% - 12px)!important;min-width:0!important;min-height:0!important;height:auto!important;margin:4px auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;line-height:1.3!important}body[data-portal-menu-role="admin"]>.portal-footer strong{line-height:inherit}}</style>
 
-<style id="footer-bottom-alignment">@media screen{body:not(.login-design-visible){min-height:0!important;height:auto!important;display:block!important;padding-bottom:0!important}body:not(.login-design-visible)>#appContainer{flex:none!important;min-height:0!important;padding-bottom:0!important}body:not(.login-design-visible)>.portal-footer,body[data-portal-menu-role="admin"]>.portal-footer{margin-top:4px!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}#appContainer .table-container{margin-bottom:0!important}}</style>
+
+
+
+
+
+
 
 <script id="investment-content-height">
 (function(){
@@ -7448,7 +7875,7 @@ body[data-portal-menu-role="dso"] #adminView,body[data-portal-menu-role="dso"] #
 })();
 </script>
 
-<style id="daily-report-available-height">@media screen{#adminPageReport>.table-container,#adminPageBank>.table-container{max-height:var(--daily-report-height,70vh)!important;height:auto!important;min-height:0!important;padding-bottom:0!important;margin-bottom:0!important}#adminPageReport{padding-bottom:0!important;margin-bottom:0!important}}</style>
+
 <script id="daily-report-fit">
 (function(){
  const boxes=['adminPageReport','adminPageBank'].map(id=>document.getElementById(id)?.querySelector('.table-container')).filter(Boolean),footer=document.querySelector('body>.portal-footer');if(!boxes.length||!footer)return;
@@ -7466,443 +7893,44 @@ body[data-portal-menu-role="dso"] #adminView,body[data-portal-menu-role="dso"] #
 })();
 </script>
 
-<style id="smaller-filter-fields">@media screen{
-html body #appContainer #adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(auto-fit,minmax(120px,155px))!important;padding:6px!important;gap:6px!important}
-html body #appContainer #adminFilterPanel .filter-group label{font-size:10px!important;margin-bottom:2px!important}
-html body #appContainer #adminFilterPanel .filter-group input:not(.smart-period-source),html body #appContainer #adminFilterPanel .filter-group select,html body #appContainer #adminFilterPanel #dsoMultiSelectToggle{height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:12px!important}
-html body #appContainer #adminFilterPanel .admin-filter-action{min-height:32px!important;padding:5px 8px!important}
-html body .report-filter,html body .bank-filters{padding:6px!important;gap:6px!important}
-html body .report-filter>.field,html body .report-filter>.bank-field,html body .bank-filters>.bank-field{width:155px!important;flex:0 1 155px!important;max-width:155px!important}
-html body .report-filter>.smart-period-wrapper,html body .bank-filters>.smart-period-wrapper{width:155px!important;flex:0 1 155px!important}
-html body .report-filter input:not(.smart-period-source),html body .report-filter select,html body .bank-filters input:not(.smart-period-source),html body .bank-filters select{height:32px!important;min-height:32px!important;max-width:155px!important;padding:4px 7px!important;font-size:12px!important}
-html body #appContainer #adminFilterPanel .smart-period-trigger,html body .report-filter .smart-period-trigger,html body .bank-filters .smart-period-trigger{height:32px!important;min-height:32px!important;padding:4px 7px!important;font-size:12px!important}
-html body .report-filter button,html body .bank-filters button{min-height:32px!important;padding:5px 8px!important;font-size:11px!important}
-html body #adminPageSlipApproval .slip-filter-field,html body #adminPageSlipApproval .slip-filter-field:last-child{flex:0 1 155px!important;min-width:0!important;max-width:155px!important}
-html body #adminPageSlipApproval .slip-filter-field select{height:32px!important;min-height:32px!important;padding:4px 28px 4px 7px!important;font-size:12px!important}
-@media(max-width:760px){html body #appContainer #adminFilterPanel:not(.is-collapsed){grid-template-columns:repeat(2,minmax(0,155px))!important}html body #appContainer #adminFilterPanel .filter-group input:not(.smart-period-source),html body #appContainer #adminFilterPanel .filter-group select,html body .report-filter input:not(.smart-period-source),html body .report-filter select,html body .bank-filters input:not(.smart-period-source),html body .bank-filters select{font-size:16px!important;min-height:36px!important;height:36px!important}html body #appContainer #adminFilterPanel .smart-period-trigger,html body .report-filter .smart-period-trigger,html body .bank-filters .smart-period-trigger{height:36px!important;min-height:36px!important}html body .report-filter>.field,html body .report-filter>.bank-field,html body .bank-filters>.bank-field{flex:0 1 calc(50% - 3px)!important;width:155px!important}}
-}</style>
 
-<style id="inline-slip-filter-layout">@media screen{
-#adminReportToolbar #inlineSlipFilters:not([hidden]){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
-#adminReportToolbar #inlineSlipFilters .slip-filter-field{display:flex!important;flex-direction:column!important;gap:3px!important;flex:0 0 145px!important;width:145px!important;min-width:0!important;max-width:145px!important;margin:0!important}
-#adminReportToolbar #inlineSlipFilters .slip-filter-label{font-size:10px!important;line-height:1.3!important;color:#426c60}
-#adminReportToolbar #inlineSlipFilters select{width:100%!important;max-width:145px!important;height:32px!important;min-height:32px!important;padding:4px 28px 4px 8px!important;border:1px solid #c5d9cd!important;border-radius:7px!important;background-color:#fff!important;font-size:12px!important}
-#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){align-items:flex-end!important;gap:8px!important}
-@media(max-width:760px){#adminReportToolbar #inlineSlipFilters .slip-filter-field{flex-basis:125px!important;width:125px!important;max-width:125px!important}#adminReportToolbar #inlineSlipFilters select{height:36px!important;min-height:36px!important;font-size:16px!important}}
-}</style>
 
-<style id="inline-filter-responsive-fix">@media screen{
-.report-page-controls:has(#inlineSlipFilters:not([hidden])){flex-wrap:wrap!important;overflow:visible!important;align-items:end!important}
-#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){display:flex!important;flex:1 1 380px!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow:visible!important;align-items:end!important}
-#adminReportToolbar #inlineSlipFilters:not([hidden]){flex:0 1 auto!important;min-width:0!important;max-width:100%!important;align-items:end!important}
-#adminReportToolbar #inlineSlipFilters .slip-filter-label{display:block!important;color:#345f52!important;font-size:11px!important;line-height:1.4!important;white-space:nowrap!important}
-#adminReportToolbar #inlineSlipFilters select{color:#234d41!important;line-height:1.4!important;text-overflow:ellipsis}
-@media(max-width:760px){
-.report-page-controls:has(#inlineSlipFilters:not([hidden])) #adminPageHeading{flex:1 0 100%!important}
-#adminReportToolbar:has(#inlineSlipFilters:not([hidden])){flex:1 1 100%!important;width:100%!important;gap:6px!important}
-#adminReportToolbar #inlineSlipFilters:not([hidden]){flex:1 1 0!important;gap:6px!important;width:auto!important}
-#adminReportToolbar #inlineSlipFilters .slip-filter-field{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
-#adminReportToolbar #inlineSlipFilters select{max-width:100%!important;width:100%!important;padding-left:7px!important;padding-right:24px!important;font-size:13px!important}
-}
-}</style>
 
-<style id="inline-filters-hidden-state">#adminReportToolbar #inlineSlipFilters[hidden]{display:none!important}#adminReportToolbar>button[hidden]{display:none!important}</style>
 
-<style id="table-header-word-wrap">
-html body table thead th,html body table thead td,
-html body #appContainer table thead th,html body #appContainer table thead td,
-html body #app table thead th,html body #bankApp table thead th,
-html body .table-container table th,html body .scroll table th{
-white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-wrap:balance;line-height:1.35!important;vertical-align:middle!important}
-html body table thead th:not([colspan]),html body #appContainer table thead th:not([colspan]),html body #app table thead th:not([colspan]),html body #bankApp table thead th:not([colspan]){max-width:150px!important}
-html body table tbody td,html body table tfoot td,
-html body #appContainer table tbody td,html body #appContainer table tfoot td,
-html body #app table tbody td,html body #app table tfoot td,
-html body #bankApp table tbody td,html body #bankApp table tfoot td{
-white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
-</style>
 
-<style id="hide-outer-page-scrollbar">@media screen{html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}}</style>
 
-<style id="dense-table-layout">@media screen{
-html body .table-container table,html body .scroll table,html body #appContainer .table-container table,html body #app .scroll table,html body #bankApp .scroll table{width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important}
-html body #appContainer table th,html body #appContainer table td,html body #app table th,html body #app table td,html body #bankApp table th,html body #bankApp table td{padding:5px 7px!important;line-height:1.35!important}
-html body #appContainer table thead th,html body #app table thead th,html body #bankApp table thead th{white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-wrap:balance}
-html body #appContainer table thead th:not([colspan]),html body #app table thead th:not([colspan]),html body #bankApp table thead th:not([colspan]){max-width:120px!important}
-html body #appContainer table tbody td,html body #appContainer table tfoot td,html body #app table tbody td,html body #app table tfoot td,html body #bankApp table tbody td,html body #bankApp table tfoot td{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
-html body #appContainer table td:not(.sticky-col-1):not(.sticky-col-2),html body #app .scroll table td,html body #bankApp .scroll table td{min-width:0!important}
-#dataTable thead tr:nth-child(2) th{top:var(--report-group-header-height,28px)!important}
-}</style>
+
+
+
+
+
+
+
 
 <script id="report-header-height">
 (function(){const table=document.getElementById('dataTable'),row=table?.tHead?.rows[0];if(!row)return;const sync=()=>{const height=Math.ceil(row.getBoundingClientRect().height);if(height&&table.style.getPropertyValue('--report-group-header-height')!==height+'px')table.style.setProperty('--report-group-header-height',height+'px');};if(typeof ResizeObserver!=='undefined')new ResizeObserver(sync).observe(row);window.addEventListener('resize',sync);document.fonts?.ready.then(sync);sync();})();
 </script>
 
-<style id="strict-dso-admin-filter-isolation">@media screen{
-html body[data-portal-menu-role="dso"] #appContainer #adminView,
-html body[data-portal-menu-role="dso"] #appContainer #adminPageHeading,
-html body[data-portal-menu-role="dso"] #appContainer #adminReportToolbar,
-html body[data-portal-menu-role="dso"] #appContainer #inlineSlipFilters,
-html body[data-portal-menu-role="dso"] #appContainer #adminFilterPanel,
-html body[data-portal-menu-role="dso"] #appContainer .report-page-controls{display:none!important;visibility:hidden!important;pointer-events:none!important}
-}</style>
+
 
 <script src="assets/hisab360-select-menus.js?v=2026.11.12.7"></script>
 
-<style id="dso-breakdown-layout-fix">
-/* Keep the custom DSO selector from consuming the amount field's space. */
-html body #dsoReceivedContainer > .dynamic-row,
-html body #dsoTransferContainer > .dynamic-row{
- display:grid!important;grid-template-columns:minmax(0,1fr) minmax(100px,1fr) 36px!important;
- gap:6px!important;align-items:center!important;width:100%!important;min-width:0!important;
-}
-html body #dsoReceivedContainer > .dynamic-row > :is(select,.h360-select,input),
-html body #dsoTransferContainer > .dynamic-row > :is(select,.h360-select,input){
- width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
-}
-html body #dsoReceivedContainer > .dynamic-row > :is(.h360-select,input),
-html body #dsoTransferContainer > .dynamic-row > :is(.h360-select,input){
- height:36px!important;min-height:36px!important;max-height:36px!important;
- margin:0!important;padding:6px 9px!important;font:500 13px/1.35 "Segoe UI",sans-serif!important;
- border-radius:8px!important;
-}
-html body #dsoReceivedContainer > .dynamic-row > .btn-remove-row,
-html body #dsoTransferContainer > .dynamic-row > .btn-remove-row{
- width:36px!important;min-width:36px!important;height:36px!important;padding:0!important;margin:0!important;
-}
-</style>
+
 
 <script src="assets/hisab360-change-history.js?v=20261114"></script>
 
-<style id="container-safe-slip-layout">
-/* Fit controls to the form/dialog width rather than the browser width. */
-html body .slip-input-group{
- grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;
- gap:12px!important;align-items:start!important;
-}
-html body .slip-field{min-width:0!important;max-width:100%!important}
-html body .slip-field-label{height:auto!important;min-height:32px!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:break-word!important}
-html body .slip-box-item .slip-field :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,button.h360-select){
- width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
- height:44px!important;min-height:44px!important;margin:0!important;
-}
-html body .slip-file-wrap{width:100%!important;grid-column:auto!important}
-html body .slip-file-label{
- height:auto!important;min-height:44px!important;line-height:1.4!important;
- white-space:normal!important;overflow-wrap:break-word!important;
-}
-html body .slip-file-label span{min-width:0;white-space:normal!important}
-html body .slip-preview-wrap{margin-top:8px!important}
-html body .slip-manual-tools{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
-html body .slip-manual-tools :is(button,label){max-width:100%!important;white-space:normal!important;line-height:1.4!important;height:auto!important}
-html body .modal-content .admin-edit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important}
-html body .modal-content .form-group{min-width:0!important}
-html body .modal-content :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
-</style>
 
-<style id="slip-account-fallback-layout">
-.slip-account-fallback[hidden]{display:none!important}
-.slip-account-fallback{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:8px;padding:8px;border:1px solid #c7dcd5;border-radius:8px;background:#fff}
-.slip-account-fallback :is(label,span){white-space:normal!important;overflow-wrap:anywhere;font-size:12px;line-height:1.5}
-.slip-account-fallback button{max-width:100%;white-space:normal;padding:8px;border:0;border-radius:6px;background:#00695c;color:white;cursor:pointer}
-</style>
 
-<style id="ocr-fields-without-dropdown-arrow">
-html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled{appearance:none!important;background-image:none!important}
-html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled + button.h360-select b{display:none!important}
-html body .slip-field :is(.slip-bank-name,.slip-account-number):disabled + button.h360-select{cursor:default!important}
-</style>
 
-<style id="deposit-account-standard-field">
-html body .slip-account-fallback{padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;gap:0!important;margin-top:12px!important;box-shadow:none!important}
-html body .slip-account-fallback > label.slip-field-label{font-size:12px!important;font-weight:700!important;line-height:1.4!important;min-height:32px!important;margin:0!important}
-html body .slip-box-item .slip-field input.slip-account-entry{padding:6px!important;border:1px solid #ccc!important;border-radius:4px!important;background:#fff!important;color:inherit!important;font-family:inherit!important;font-size:12px!important;box-shadow:none!important}
-html body .slip-account-fallback > .slip-account-feedback{margin-top:6px!important}
-html body .slip-account-fallback > .slip-account-feedback:empty{display:none!important}
-</style>
 
-<style id="compact-smart-dso-picker">
-/* Keep the fixed picker anchored to the viewport while it is open. */
-html body #appContainer #adminFilterPanel:has(.dso-multiselect.open){
- -webkit-backdrop-filter:none!important;backdrop-filter:none!important
-}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer{
- position:fixed!important;right:auto!important;bottom:auto!important;min-width:0!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;
- padding:0!important;border:1px solid #cee1da!important;border-radius:12px!important;box-shadow:0 10px 28px #164b3526!important;background:#fff!important;overflow:hidden!important;z-index:2200!important
-}
-html body #appContainer #adminFilterPanel .dso-multiselect.open #filterDsoCheckboxContainer{display:flex!important;flex-direction:column!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-header{padding:10px!important;flex:none!important;background:#f5faf8!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-title{font-size:13px!important;line-height:20px!important;margin-bottom:7px!important;align-items:center!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-title output{font-size:11px!important;white-space:nowrap!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer #dsoPickerSearch{height:36px!important;min-height:36px!important;width:100%!important;padding:7px 10px!important;font-size:14px!important;border-radius:7px!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:8px!important;min-height:0!important;max-height:none!important;overflow:auto!important;flex:1 1 auto!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer label.dso-checkbox-item{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;height:38px!important;min-height:38px!important;margin:0!important;padding:5px 7px!important;box-sizing:border-box!important;border-radius:7px!important;font-size:12px!important;line-height:20px!important;white-space:nowrap!important;font-weight:500!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer input.dso-chk{appearance:auto!important;display:inline-block!important;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;max-height:16px!important;flex:0 0 16px!important;margin:0!important;padding:0!important;border:initial!important;border-radius:3px!important;box-shadow:none!important;outline-offset:2px!important;accent-color:#087866!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropdown-actions{flex:none!important;display:flex!important;padding:8px!important;gap:6px!important}
-html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropdown-actions button{height:34px!important;min-height:34px!important;padding:5px 8px!important;font-size:12px!important;border-radius:7px!important}
-@media(max-width:480px){
- html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-picker-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
- html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer #dsoPickerSearch{font-size:16px!important}
-}
-</style>
 
-<style>html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer label.dso-checkbox-item[hidden]{display:none!important}</style>
 
-<link rel="stylesheet" href="assets/hisab360-compact-workspace.css?v=2026.11.20.48">
+
+
+
+
+
+
+
 <script src="assets/hisab360-report-navigator.js?v=2026.11.20.48"></script>
-
-<style id="admin-filter-compact-fields">
-@media screen {
-  html body #appContainer #adminFilterPanel .admin-filter-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  html body #appContainer #adminFilterPanel:not(.is-collapsed) {
-    --admin-filter-height: 36px;
-    margin-bottom: 12px !important;
-  }
-
-  html body #appContainer #adminFilterPanel .filter-group > :is(#filterAdmin, #filterDate),
-  html body #appContainer #adminFilterPanel :is(#dsoMultiSelectToggle, .smart-period-trigger, .admin-filter-action) {
-    box-sizing: border-box;
-    width: 100% !important;
-    height: var(--admin-filter-height) !important;
-    min-height: var(--admin-filter-height) !important;
-  }
-
-  @media (max-width: 760px) {
-    html body #appContainer #adminFilterPanel:not(.is-collapsed) {
-      --admin-filter-height: 38px;
-    }
-  }
-}
-</style>
-
-<style id="daily-report-frozen-columns">
-@media screen {
-  /* Sticky cells cover scrolling amounts, including on striped rows. */
-  html body #appContainer #dataTable tbody td:is(.sticky-col-1,.sticky-col-2) {
-    background-color: #fff !important;
-    background-clip: border-box;
-  }
-  html body #appContainer #dataTable tbody tr:nth-child(even) td:is(.sticky-col-1,.sticky-col-2) {
-    background-color: #f4f7f6 !important;
-  }
-  html body #appContainer #dataTable tbody td.sticky-col-1[colspan="2"] {
-    background-color: #eceff1 !important;
-    white-space: nowrap;
-  }
-}
-</style>
-
-<style id="bank-details-frozen-dso">
-@media screen {
-  html body #appContainer #bankDetailsTable .bank-dso-sticky {
-    position: sticky;
-    left: 0;
-    z-index: 5;
-    border-right: 1px solid #b9cec2;
-    background-clip: border-box;
-  }
-  html body #appContainer #bankDetailsTable thead th.bank-dso-sticky {
-    z-index: 45 !important;
-    background-color: #37474f !important;
-  }
-  html body #appContainer #bankDetailsTable tbody td.bank-dso-sticky {
-    background-color: #fff !important;
-  }
-  html body #appContainer #bankDetailsTable tbody tr:nth-child(even) td.bank-dso-sticky {
-    background-color: #f4f7f6 !important;
-  }
-}
-</style>
-
-<style id="slip-approval-frozen-dso">
-@media screen {
-  html body #appContainer #adminSlipApprovalTable thead th:nth-child(3) {
-    z-index: 45 !important;
-    background-color: #00695c !important;
-    background-clip: border-box;
-  }
-  html body #appContainer #adminSlipApprovalTable tbody td:nth-child(3) {
-    background-color: #fff !important;
-    background-clip: border-box;
-  }
-  html body #appContainer #adminSlipApprovalTable tbody tr:nth-child(even) td:nth-child(3) {
-    background-color: #f4f7f6 !important;
-  }
-}
-</style>
-
-<style id="login-tagline-design">
-@media screen {
-  html body #loginSection .hisab-login-stage {
-    margin-bottom: 14px !important;
-  }
-  html body #loginSection .login-brand-tagline {
-    width: 100%;
-    text-align: center;
-    box-sizing: border-box;
-    margin: 0 auto 18px !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 11px;
-    background: none !important;
-    box-shadow: none !important;
-    color: #171717 !important;
-    font-size: clamp(12px, 3.5vw, 14px) !important;
-    font-family: 'Nirmala UI', 'Noto Sans Bengali', 'Vrinda', sans-serif;
-    font-weight: 600 !important;
-    line-height: 1.85 !important;
-  }
-  html body #loginSection .login-brand-tagline span {
-    color: inherit !important;
-    font-weight: inherit;
-  }
-}
-@media screen {
-  @supports (background-clip: text) {
-    html body #loginSection .login-brand-tagline .login-tagline-gradient {
-      background-image: linear-gradient(105deg, #171717 8%, #493600 40%, #866000 73%, #956900 100%);
-      background-clip: text;
-      color: transparent !important;
-    }
-  }
-}
-</style>
-
-<style id="login-small-screen-layout">
-@media screen {
-  html body #passwordGate {
-    box-sizing: border-box;
-    overflow-y: auto;
-    align-items: flex-start !important;
-    padding: 12px !important;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
-  }
-  html body #passwordGate > div {
-    box-sizing: border-box;
-    flex: 0 1 440px;
-    min-width: 0;
-    margin: auto;
-    padding: clamp(14px, 4vw, 20px) !important;
-    overflow-wrap: anywhere;
-  }
-  html body #passwordGate h2 { font-size: clamp(1rem, 4.6vw, 1.35rem); line-height: 1.4; }
-  html body #passwordGate input { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 16px; }
-  html body #passwordGate button { max-width: 100%; white-space: normal; }
-}
-@media screen and (max-width: 480px), screen and (max-height: 520px) {
-  html body.login-design-visible { padding: 12px !important; }
-  html body.login-design-visible #loginSection.login-box {
-    width: 100% !important;
-    max-width: 390px !important;
-    min-width: 0 !important;
-    margin: clamp(0px, 3svh, 16px) auto 12px !important;
-    padding: clamp(14px, 4.5vw, 24px) !important;
-  }
-  html body #loginSection .login-field > input { min-width: 0; max-width: 100%; font-size: 16px !important; }
-  html body #loginSection .login-brand-tagline { overflow-wrap: anywhere; }
-}
-</style>
-
-<style id="login-cash-flow-theme">
-  html body.login-design-visible {
-    padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
-      max(12px, env(safe-area-inset-left)) !important;
-  }
-  html body.login-design-visible #loginSection.login-box {
-    width: min(100%, 390px) !important;
-    max-width: 100% !important;
-    margin: 0 auto 10px !important;
-    --login-control-width: 320px;
-    --login-control-height: 44px;
-    padding: clamp(12px, 4vw, 28px) clamp(12px, 4vw, 24px) 16px !important;
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-  }
-  html body.login-design-visible #loginSection .login-field {
-    width: 100% !important;
-    max-width: var(--login-control-width) !important;
-    margin: 0 auto 16px !important;
-  }
-  html body.login-design-visible #loginSection .login-field > input,
-  html body.login-design-visible #loginSection #loginBtn {
-    box-sizing: border-box;
-    height: var(--login-control-height) !important;
-    min-height: var(--login-control-height) !important;
-    border-radius: 10px !important;
-    padding-block: 7px !important;
-    line-height: 24px !important;
-  }
-  html body.login-design-visible #loginSection .login-field > input {
-    font-size: 16px !important;
-    background: linear-gradient(150deg, #ffffffd1, #f0faf85c 54%, #cfe9e469) !important;
-    border: 1px solid #6f9c9066 !important;
-    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #60958724, 0 4px 12px #23473e18 !important;
-    color: #173c32;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-  html body.login-design-visible #loginSection .login-field > input::placeholder {
-    color: #4d685f;
-    opacity: 1;
-  }
-  html body.login-design-visible #loginSection .login-field > input:focus {
-    border-color: #167454 !important;
-    box-shadow: inset 0 1px 1px #ffffffe6, 0 0 0 3px #19846838 !important;
-  }
-  html body.login-design-visible #loginSection .login-field-icon {
-    top: auto !important;
-    bottom: calc(var(--login-control-height) / 2);
-    transform: translateY(50%);
-    color: #406b5e;
-  }
-  html body.login-design-visible #loginSection .login-field > input:autofill {
-    -webkit-text-fill-color: #173c32;
-  }
-  html body.login-design-visible #loginSection #loginBtn {
-    width: min(100%, var(--login-control-width)) !important;
-    margin-inline: auto !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    border: 1px solid #56897580 !important;
-    color: #174837 !important;
-  }
-  html body.login-design-visible #loginSection #loginBtn:is(:hover, :focus-visible):not(:disabled) {
-    background: #e4f3ec !important;
-    border-color: #167454 !important;
-    color: #104433 !important;
-  }
-  @media screen and (max-height: 560px) {
-    html body.login-design-visible #loginSection.login-box {
-      padding-top: 8px !important;
-      margin-bottom: 4px !important;
-    }
-    html body.login-design-visible #loginSection .hisab-login-stage {
-      width: 150px !important;
-      margin-bottom: 6px !important;
-    }
-    html body.login-design-visible #loginSection .login-brand-tagline {
-      margin-bottom: 8px !important;
-    }
-    html body.login-design-visible #loginSection .login-field {
-      margin-bottom: 8px !important;
-    }
-    html body.login-design-visible #loginSection #loginBtn {
-      margin-top: 10px !important;
-    }
-    body.login-design-visible #loginCashFlow { margin-bottom: 8px; }
-  }
-  @media print {
-    html body.login-design-visible { background: #fff !important; }
-    body.login-design-visible #loginCashFlow { display: none; }
-  }
-</style>
+</html>
