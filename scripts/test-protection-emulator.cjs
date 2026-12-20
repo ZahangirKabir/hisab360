@@ -61,6 +61,36 @@ const adapt=db=>({ref(path=''){const r=path?ref(db,path):ref(db);return {key:r.k
  await assertFails(update(ref(other),sessionPatch(authDevice)));pass('different credential cannot claim another account or device');
  await assertFails(update(ref(credentialDb),{...sessionPatch(authDevice),['ledgerAccounts/2026-11-11_801/report/cashDeposit']:999}));pass('root session patch grants no financial-data write');
  const anonymous=environment.unauthenticatedContext().database();await assertFails(get(ref(anonymous,'financialHistory')));await assertFails(get(ref(anonymous,'bankTrackerEntries')));pass('public access remains denied');
+ // Verify role and device boundaries in the copied live Rules with synthetic data only.
+ const roleFixtures=[
+  ['role-sadar','adminSadar','group_admin','approved',true,expires],
+  ['role-blocked','801','dso','blocked',true,expires],
+  ['role-disabled','801','dso','approved',false,expires],
+  ['role-expired','801','dso','approved',true,Date.now()-10000]
+ ];
+ await environment.withSecurityRulesDisabled(async c=>{
+  const patch={};
+  patch['ledgerAccounts/2026-11-11_805']={date:'2026-11-11',userId:'805',report:{...report,userId:'805'},requests:{}};
+  for(const [uid,userId,role,status,enabled,expiry] of roleFixtures){
+   const cred=uid+'-cred';patch['deviceAccess/'+uid]={status,userId,credentialUid:cred};
+   patch['deviceSessions/'+uid]={active:true,expiresAt:expiry};
+   patch['accountMeta/'+cred]={enabled,role,userId};
+   patch['accountSessions/'+cred]={deviceUid:uid,expiresAt:expiry};
+  }await update(ref(c.database()),patch);
+ });
+ const roleDb=uid=>environment.authenticatedContext(uid,{firebase:{sign_in_provider:'anonymous'},auth_time:Math.floor(Date.now()/1000)}).database();
+ const sadar=roleDb('role-sadar');
+ assert((await get(ref(sadar,'ledgerAccounts/2026-11-11_801'))).exists());
+ await assertFails(get(ref(sadar,'ledgerAccounts/2026-11-11_805')));
+ await assertFails(get(ref(sadar,'ledgerAccounts')));
+ pass('group admin reads only assigned DSO records; cross-group and unscoped reads denied');
+ for(const [uid,label] of [['role-blocked','blocked device'],['role-disabled','disabled account'],['role-expired','expired session']]){
+  const denied=roleDb(uid);
+  await assertFails(get(ref(denied,'ledgerAccounts/2026-11-11_801')));
+  await assertFails(update(ref(denied,'ledgerAccounts/2026-11-11_801/report'),{note:'must reject'}));
+  pass(label+' financial reads and writes denied');
+ }
+ 
  fs.writeFileSync(process.env.RUNNER_TEMP+'/protection-test-result.json',JSON.stringify({passed:count,rulesFingerprint:fs.readFileSync(process.env.RUNNER_TEMP+'/rules-fingerprint.txt','utf8'),candidateRulesHash:crypto.createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/protected-rules.json','utf8')))).digest('hex'),productionChanged:false},null,2));
  }finally{await environment.cleanup();}
 })().catch(error=>{console.error('Protection regression test failed:',error.stack||error.message);process.exitCode=1;});
