@@ -27,7 +27,7 @@
   }
   return out;
  }
- function create(getDatabase,getActor){
+ function create(getDatabase,getActor,readServer){
   const database=()=>getDatabase(),read=async path=>{const ref=database().ref(path);return (await (typeof ref.get==='function'?ref.get():ref.once('value'))).val();};
   async function commit(path,modify){
    const parts=path.split('/').filter(Boolean),root=parts[0];if(!roots.has(root)||parts.length>2)throw Error('সুরক্ষিত হিসাবের পথ সঠিক নয়।');
@@ -41,7 +41,13 @@
     const before=parts.length===1?current||{}:{[parts[1]]:current},after=parts.length===1?changed:{[parts[1]]:changed};
     for(const key of Object.keys(before))if(!Object.hasOwn(after,key)||after[key]===null)throw Error('পুরোনো হিসাব বা তারিখ সরানো বন্ধ আছে। একই তারিখে সংশোধন করুন।');
     const changes={},patch={},version=(Number(last?.version)||0)+1,id=token();
-    const uniqueness=root==='ledgerAccounts'&&Object.entries(after).some(([key,value])=>Object.keys(value?.requests||{}).some(request=>!before[key]?.requests?.[request]))?await read('appConfig/slipUniquenessVersion'):0;
+    const addsSlip=root==='ledgerAccounts'&&Object.entries(after).some(([key,value])=>Object.keys(value?.requests||{}).some(request=>!before[key]?.requests?.[request]));
+    let uniqueness=0;
+    if(addsSlip){
+     const configPath='appConfig/slipUniquenessVersion';
+     // The SDK may return a cached pre-rollout value after reconnecting.
+     uniqueness=readServer?await readServer(configPath):await read(configPath);
+    }
     for(const [key,value]of Object.entries(after)){
      if(!value||typeof value!=='object'||Array.isArray(value))throw Error('হিসাবের গঠন সঠিক নয়।');
      if(stable(clean(before[key]))===stable(clean(value)))continue;

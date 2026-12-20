@@ -1686,7 +1686,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
 })(typeof window!=='undefined'?window:globalThis);
 
 </script>
-<script src="assets/hisab360-protected-writes.js?v=2026121902"></script>
+<script src="assets/hisab360-protected-writes.js?v=2026122001"></script>
   <script type="text/plain" id="portalApplicationCode">
     const firebaseConfig = {
       apiKey: "AIzaSyAjTNlvbrVyqI30-e1waJT1HKRd6dge43A",
@@ -2198,7 +2198,11 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         const summary=document.createElement('div');summary.className='device-summary';for(const [key,label]of [['pending','অপেক্ষমাণ'],['approved','অনুমোদিত'],['blocked','ব্লক করা']]){const tile=document.createElement('div');tile.dataset.status=key;const number=document.createElement('strong');number.textContent=Object.keys(items).filter(uid=>(permissions[uid]?.status||'pending')===key).length;const caption=document.createElement('span');caption.textContent=label;tile.append(number,caption);summary.appendChild(tile);}const content=document.getElementById('deviceAdminContent');let oldSummary=modal.querySelector('.device-summary');if(oldSummary)oldSummary.replaceWith(summary);else content.before(summary);if(displayed.length)content.replaceChildren(table);else{const empty=document.createElement('p');empty.className='device-empty';empty.textContent=Object.keys(items).length?'এই ফিল্টারে কোনো ডিভাইস পাওয়া যায়নি':'এখন কোনো ডিভাইসের আবেদন নেই';content.replaceChildren(empty);}status.textContent='';
       }catch(e){if(modal.isConnected&&currentUser==='admin'&&requestEpoch===modal.deviceRenderEpoch)status.textContent='তালিকা পাওয়া যায়নি: '+e.message;}
     }
-    const protectedFinancialDatabase=window.Hisab360ProtectedWrites.create(()=>(portalFinancialApp||firebase.app()).database(),()=>(portalFinancialApp||firebase.app()).auth().currentUser?.uid);
+    const protectedFinancialDatabase=window.Hisab360ProtectedWrites.create(
+      ()=>(portalFinancialApp||firebase.app()).database(),
+      ()=>(portalFinancialApp||firebase.app()).auth().currentUser?.uid,
+      path=>readLoginREST(portalFinancialApp||firebase.app(),path)
+    );
     const rawDatabase = {ref(path=''){return protectedFinancialDatabase.ref(path);}};
     const portalLedger=PortalLedger.create(rawDatabase,{scope:()=>currentUser==='admin'?null:isGroupAdmin(currentUser)?Array.from(SUB_ADMIN_GROUPS[currentUser]||[],String):currentUser?[String(currentUser)]:[]});
     const database = portalLedger.database;
@@ -2222,7 +2226,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.19.5';
+    const APP_RELEASE_VERSION = '2026.12.20.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3487,8 +3491,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         await waitForDatabaseConnection();
         // Independent lookups run while the original image's small upload copy
         // is prepared. The live snapshot avoids downloading all old photos again.
-        const [existingRequests,knownKey,slips]=await Promise.all([
-          adminContext?database.ref('ledgerAccounts/'+date+'_'+user+'/requests').once('value').then(s=>s.val()||{}):readUserSlipRequests(user),findDailyCollectionKey(date,user),
+        const [existingRequests,slips]=await Promise.all([
+          adminContext?database.ref('ledgerAccounts/'+date+'_'+user+'/requests').once('value').then(s=>s.val()||{}):readUserSlipRequests(user),
           (async()=>{const prepared=[];for(const draft of drafts){
             const image=draft.file?await prepareSlipImageForSave(draft.row,draft.file):draft.image;
             if(!image)throw new Error('ছবির upload copy প্রস্তুত হয়নি। JPG/PNG ছবি আবার নির্বাচন করুন।');
