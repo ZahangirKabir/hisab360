@@ -1,0 +1,25 @@
+name: Prepare Hisab360 App Check site key
+on:
+  push:
+    branches: ['ali/app-check-prepare-20261221']
+    paths: ['.github/workflows/prepare-app-check.yml','scripts/prepare-app-check.cjs']
+permissions:
+  contents: read
+concurrency:
+  group: hisab360-app-check-site-key
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare only domain-restricted public site key
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/prepare-app-check.cjs
