@@ -1,11 +1,9 @@
 name: Hisab360 Financial Backup
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/financial-backup.yml']
   schedule:
-    - cron: '17 19 * * *'
-    - cron: '7,22,37,52 * * * *'
+    # First day of each month, 20:00 Asia/Dhaka (14:00 UTC).
+    - cron: '0 14 1 * *'
 permissions:
   contents: read
 concurrency:
@@ -22,9 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test catch-up and freshness planning
+      - name: Test monthly backup planning
         run: node scripts/test-backup-scope.cjs
-      - name: Choose due backup and catch up missed daily full
+      - name: Choose monthly full backup or skip a verified month
         id: plan
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
@@ -83,6 +81,6 @@ jobs:
           BACKUP_RESULT: failure
         run: node scripts/record-backup-status.cjs
       - name: Backup result
-        run: echo 'Due checks every 15 minutes with missed-full catch-up. Success follows downloaded restore verification. GitHub scheduling may still be delayed.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'One scheduled full backup per calendar month, on day 1 at 20:00 Asia/Dhaka; verified-month duplicate runs are skipped. Manual emergency backup remains available. Success follows downloaded restore verification.' >> "$GITHUB_STEP_SUMMARY"
 
 # Full backups also preserve permitted Authentication recovery exports.

@@ -1,9 +1,10 @@
 ## সময়সূচি মেরামত — ১২ নভেম্বর ২০২৬
 
-- প্রতি ১৫ মিনিটে প্রয়োজন যাচাইয়ের সূচি দেওয়া হয়েছে। গত ৪৫ মিনিটে যাচাইকৃত সফল ব্যাকআপ থাকলে অপ্রয়োজনীয় কপি বাদ যায়; ব্যর্থতার পর আবার চেষ্টা হয়।
-- দৈনিক ফুল ব্যাকআপ বাদ পড়লে পরের চালু হওয়া পরীক্ষায় আগে ফুল ব্যাকআপ নেওয়া হয়। GitHub schedule দেরি করতে পারে; নির্দিষ্ট সময়ে চলার নিশ্চয়তা নেই।
-- ৯০ মিনিটের বেশি নতুন সফল ব্যাকআপ না থাকলে বা ২৬ ঘণ্টা ফুল ব্যাকআপ না হলে Settings-এ সতর্কতা দেখাবে।
-- একই run-এ বর্তমান হিসাবের অমিল শুধু পড়ে পরীক্ষা করা হয়; ব্যক্তিগত বিস্তারিত encrypted audit artifact-এ থাকে। কোনো টাকার অঙ্ক নিজে থেকে সংশোধন করা হয় না।
+- মাসে একবার (প্রতি মাসের ১ তারিখ বাংলাদেশ সময় রাত ৮টায়) Full Backup এবং Restore Test চলবে। দৈনিক ও ১৫ মিনিটের সূচি বন্ধ। একটি মাসের সফল Full Backup থাকলে একই মাসের scheduled run পুনরায় কপি করবে না।
+- জরুরি প্রয়োজনে 'Run workflow' দিয়ে আলাদা manual Full Backup চালানো যাবে। মাসিক সূচি বাদ পড়লে GitHub Actions যাচাই করুন; প্রয়োজন হলে নিজে manual run করুন।
+- পরবর্তী মাসের নির্ধারিত সময় পেরিয়ে ২৪ ঘণ্টার মধ্যেও Full Backup না হলে বা শেষ সফল backup-এর পরে ব্যর্থতা ঘটলে Settings-এ সতর্কতা থাকবে।
+- একই মাসিক run-এ হিসাবের অমিল শুধু পড়ে পরীক্ষা করা হয়; বিস্তারিত encrypted audit artifact-এ থাকে। কোনো টাকার অঙ্ক নিজে থেকে সংশোধন করা হয় না।
+- মাসিক ব্যাকআপে শেষ Full Backup-এর পরের পরিবর্তনগুলি হারানোর ঝুঁকি বাড়ে; গুরুত্বপূর্ণ পরিবর্তনের আগে manual backup নিন।
 
 ## চালু ডাটা সুরক্ষা — ১১ নভেম্বর ২০২৬
 
@@ -11,7 +12,7 @@
 - DSO দৈনিক হিসাব, Investment ও Bank-এর রেকর্ড/পুরো তালিকা সরাসরি ডিলিট করা বন্ধ। পুরোনো ইতিহাস পরিবর্তন বা ডিলিট করা যায় না।
 - সেভ করা স্লিপের মূল ছবি মুছতে বা অন্য ছবি দিয়ে প্রতিস্থাপন করতে দেওয়া হয় না।
 - আগে সেভ করা হিসাবের তারিখ সরিয়ে পুরোনো রেকর্ড সরানো বন্ধ; একই তারিখে সংশোধন করলে ইতিহাস থাকে।
-- আর্থিক metadata/history ব্যাকআপের সময়সূচি ওপরের নতুন প্রয়োজনভিত্তিক নিয়মে চলবে। প্রতিদিন বাংলাদেশ সময় রাত ১:১৭-তে ছবি ও সব RTDB রুটসহ Full Backup-এর সূচি চালু। GitHub-এর সময়সূচিতে বিলম্ব হতে পারে।
+- ছবি ও সব RTDB রুটসহ Full Backup এখন মাসে একবার, ১ তারিখ রাত ৮টায়। GitHub-এর সময়সূচিতে বিলম্ব হতে পারে।
 - প্রতিটি সংরক্ষিত ব্যাকআপ আবার ডাউনলোড করে checksum, decryption, আলাদা ফাইলে restore এবং নষ্ট/ভুল পাসফ্রেজ প্রত্যাখ্যান পরীক্ষা করা হয়।
 - Full Backup-এ Firebase Authentication user export-ও নেওয়া হয় যখন Service Account-এর অনুমতি আছে; password-hash configuration সম্পূর্ণ না থাকলে পুনরুদ্ধারের পর password reset লাগতে পারে। ব্যাকআপের ফলেই এর অবস্থা জানানো হয়।
 - নিয়মিত কপি Firebase-এর বাইরে GitHub Actions-এর artifacts-এ ৯০ দিন থাকে। ১১ নভেম্বরের যাচাইকৃত একটি ফুল ব্যাকআপের অতিরিক্ত ব্যক্তিগত কপিও সংরক্ষিত আছে।
@@ -33,7 +34,7 @@
 
 Backup তৈরির সময়কার password দিয়েই পরে ওই file খোলা যাবে। Admin password পরিবর্তন করলে পুরোনো file-এর জন্য পুরোনো password প্রয়োজন হবে। একই ঘরে সেই password দিয়ে Backup যাচাই করতে পারেন। আলাদা কোনো Backup password বা confirmation input লাগবে না। স্বয়ংক্রিয় workflow-এর file যাচাইয়ের সময় ওই workflow-এর BACKUP_PASSPHRASE ব্যবহার করুন। যাচাই বা download কোনো live data পরিবর্তন করে না।
 
-## দৈনিক Full Database Backup চালু করতে
+## মাসিক Full Database Backup চালু করতে
 
 1. GitHub-এর এই ঠিকানা খুলুন: https://github.com/ZahangirKabir/hisab360/settings/secrets/actions
 2. **New repository secret** চাপুন। Name: `FIREBASE_SERVICE_ACCOUNT_JSON`। Secret ঘরে Firebase-এর service-account JSON ফাইলের সম্পূর্ণ লেখা বসিয়ে **Add secret** দিন। এটি GitHub-এর সাধারণ ফাইল হিসেবে upload করবেন না এবং chat-এ পাঠাবেন না।
@@ -45,7 +46,7 @@ Backup তৈরির সময়কার password দিয়েই পরে ও
 
 ## সময় ও কী সংরক্ষণ হবে
 
-- প্রতিদিন বাংলাদেশ সময় রাত ১:১৭-তে workflow চালুর অনুরোধ হবে। GitHub schedule দেরি করতে পারে; এটি নির্দিষ্ট সময়ে চালুর নিশ্চয়তা নয়। Public repository দীর্ঘদিন নিষ্ক্রিয় থাকলে scheduled workflow বন্ধ হতে পারে। নিয়মিত Actions-এর ফল দেখুন।
+- প্রতি মাসের ১ তারিখ বাংলাদেশ সময় রাত ৮টায় workflow চালুর অনুরোধ হবে। GitHub schedule দেরি করতে পারে; এটি নির্দিষ্ট সময়ে চালুর নিশ্চয়তা নয়। Public repository দীর্ঘদিন নিষ্ক্রিয় থাকলে scheduled workflow বন্ধ হতে পারে। নিয়মিত Actions-এর ফল দেখুন।
 - Full backup: একটি server read-এ সম্পূর্ণ Realtime Database, embedded Bank Slip ছবি, financial data, account/device metadata এবং Database Rules। ফাইল download করার আগে encrypt ও decrypt করে মিলিয়ে দেখা হয়। কোনো live data লেখা বা মোছা হয় না।
 - App-এর manual Backup: ledgerAccounts, collections, bankSlipRequests, investmentEntries, bankTrackerEntries, ledgerLocations, appConfig, notifications ও slipImages। এটি financial-path backup, সম্পূর্ণ account/device/Rules backup নয়। আলাদা আলাদা path পড়া হয়, তাই চলমান লেনদেনের মধ্যে এক মুহূর্তের atomic snapshot নয়। Full backup-এর বিকল্প নয়।
 - স্বয়ংক্রিয় Full Backup-এ অনুমতি থাকা সাপেক্ষে Firebase Authentication user export ও password-hash configuration থাকে; ১১ নভেম্বরের সর্বশেষ Full Backup-এ দুটিই সফল হয়েছে। App-এর manual backup-এ Authentication export নেই। বাহিরের Storage file অন্তর্ভুক্ত নয়; RTDB-তে থাকা Bank Slip ছবি Full Backup-এ থাকে।
