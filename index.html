@@ -1772,7 +1772,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     }
     let loginLongPollingSelected=false;
     async function retryLoginPolling(app){
-      const force=firebase.database.INTERNAL?.forceLongPolling;
+      const force=app.database().INTERNAL?.forceLongPolling||firebase.database.INTERNAL?.forceLongPolling;
       if(typeof force!=='function')throw Error('Alternative Firebase transport unavailable');
       if(!loginLongPollingSelected){force();loginLongPollingSelected=true;}
       const db=app.database();db.goOffline();db.goOnline();await waitLoginDatabase(app,10000);
