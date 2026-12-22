@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const root=path.join(__dirname,'..'),index=fs.readFileSync(root+'/index.html','utf8'),investment=fs.readFileSync(root+'/Investment.html','utf8');
+const tick=async()=>{for(let i=0;i<10;i++)await Promise.resolve();};
+(async()=>{
+ const source=index.slice(index.indexOf('    let investmentPrefetchTimer='),index.indexOf('    let slipReturnState='));
+ let calls=[],timers=new Map(),serial=0,hasSrc=false,removed=0;
+ const c={URL,Date,location:{href:'https://example.test/hisab360/'},currentUser:'admin',portalFinancialApp:{auth:()=>({currentUser:{uid:'test'}})},credentialActionEpoch:2,loadedInvestmentVersion:'2026.12.22.1',hostedReleaseMismatch:false,releaseCheckPromise:null,navigator:{connection:{saveData:false}},document:{hidden:false,getElementById:()=>({hasAttribute:()=>hasSrc}),createElement:()=>({remove(){removed++;}}),head:{appendChild:el=>calls.push(el)}},setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);}};
+ vm.createContext(c);vm.runInContext(source,c);
+ const run=async()=>{const entry=[...timers][0];assert(entry);timers.delete(entry[0]);await entry[1].fn();await tick();};
+ c.scheduleInvestmentPrefetch();assert.equal(calls.length,0);assert.equal([...timers.values()][0].ms,500);await run();assert.equal(calls.length,1);assert.equal(calls[0].href,c.investmentFrameURL());assert.equal(calls[0].rel,'prefetch');assert(calls[0].href.endsWith('Investment.html?v=2026.12.22.1'));
+ c.cancelInvestmentPrefetch();assert.equal(removed,1);c.currentUser='801';c.scheduleInvestmentPrefetch();assert.equal(timers.size,0);
+ c.currentUser='admin';c.navigator.connection.saveData=true;c.scheduleInvestmentPrefetch();assert.equal(timers.size,0);c.navigator.connection.saveData=false;
+ c.scheduleInvestmentPrefetch();c.credentialActionEpoch++;await run();assert.equal(calls.length,1);
+ c.scheduleInvestmentPrefetch();hasSrc=true;await run();assert.equal(calls.length,1);hasSrc=false;
+ c.hostedReleaseMismatch=true;c.scheduleInvestmentPrefetch();await run();assert.equal(calls.length,1);assert(c.investmentFrameURL().includes('updated='));
+ c.hostedReleaseMismatch=false;c.loadedInvestmentVersion=null;assert(c.investmentFrameURL().includes('updated='));
+ assert(index.includes("investmentFrame.src=investmentFrameURL()"));assert(index.includes("loading=\"eager\""));
+ console.log('PASS public HTML-only warm-up is post-login, version-scoped, avoids save-data/hidden/expired sessions, never loads another iframe, and falls back to a fresh URL on version uncertainty.');
+ const bank=investment.slice(investment.indexOf('let bankStreamRequested=false;'),investment.indexOf('})();',investment.indexOf('let bankStreamRequested=false;')));
+ const events={},shown=[];let starts=0,stops=0,publish;
+ const b={preview:false,stream:null,ready:false,items:{},bankReadMessage:'',reportViewer:false,bridge:{getUser:()=> 'admin'},render(){},show:type=>shown.push(type),window:{addEventListener:(type,fn)=>events[type]=fn,investmentWatchData(_bridge,root,cb){assert.equal(root,'bankTrackerEntries');starts++;publish=cb;return()=>stops++;}}};
+ vm.createContext(b);vm.runInContext(bank,b);assert.equal(starts,0);assert.deepEqual(shown,['range']);events.pageshow();assert.equal(starts,0);
+ b.window.bankNavigate('withdrawal');assert.equal(starts,1);assert.equal(b.ready,false);
+ publish({val:()=>({test:{amount:1}})});assert.equal(b.ready,true);assert.equal(b.items.test.amount,1);
+ b.window.bankNavigate('deposit');assert.equal(starts,1);events.pagehide();assert.equal(stops,1);assert.equal(b.ready,false);events.pageshow();assert.equal(starts,2);assert.equal(b.ready,false);
+ console.log('PASS Bank history starts only on first Bank navigation, remains complete and verified, keeps one listener, and requires refreshed data after page restore.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
