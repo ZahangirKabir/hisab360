@@ -1783,7 +1783,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
 
       <!-- Investment module: independent HTML; keep future changes in Investment.html -->
       <div id="adminPageInvestment" style="display:none">
-        <iframe id="investmentFrame" title="Investment calculation" loading="lazy"
+        <iframe id="investmentFrame" title="Investment calculation" loading="eager"
           style="display:block;width:100%;min-height:0;height:1px;border:0;border-radius:12px;background:#f4f7f6"></iframe>
       </div>
 
@@ -2854,7 +2854,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.22.2';
+    const APP_RELEASE_VERSION = '2026.12.22.3';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3112,6 +3112,35 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       }
     }
 
+    // Warm only the public, versioned HTML asset after the authorized Admin
+    // dashboard opens. No iframe, Firebase read, or financial state is created.
+    let investmentPrefetchTimer=null,investmentPrefetchLink=null;
+    function investmentFrameURL(){
+      const url=new URL('Investment.html',location.href);
+      if(loadedInvestmentVersion&&!hostedReleaseMismatch)url.searchParams.set('v',loadedInvestmentVersion);
+      else url.searchParams.set('updated',String(Date.now()));
+      return url.href;
+    }
+    function cancelInvestmentPrefetch(){
+      clearTimeout(investmentPrefetchTimer);investmentPrefetchTimer=null;
+      investmentPrefetchLink?.remove();investmentPrefetchLink=null;
+    }
+    function scheduleInvestmentPrefetch(){
+      cancelInvestmentPrefetch();
+      if(currentUser!=='admin'||navigator.connection?.saveData||document.getElementById('investmentFrame')?.hasAttribute('src'))return;
+      const epoch=credentialActionEpoch;
+      investmentPrefetchTimer=setTimeout(async()=>{
+        investmentPrefetchTimer=null;
+        // Reuse the existing release check rather than making another request.
+        if(releaseCheckPromise)try{await releaseCheckPromise;}catch(_){}
+        if(currentUser!=='admin'||credentialActionEpoch!==epoch||!portalFinancialApp?.auth().currentUser||
+          !loadedInvestmentVersion||hostedReleaseMismatch||document.hidden||navigator.connection?.saveData||
+          document.getElementById('investmentFrame')?.hasAttribute('src'))return;
+        const link=document.createElement('link');
+        link.rel='prefetch';link.as='document';link.href=investmentFrameURL();
+        investmentPrefetchLink=link;document.head.appendChild(link);
+      },500);
+    }
     let slipReturnState=null;
     function switchAdminTab(tab) {
       if(isPortalReportViewer())tab='investment';
@@ -3160,7 +3189,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       // Keep the frame's live subscriptions and loaded data across tab changes.
       // A published version is handled by the release gate.
       if(tab==='investment'&&!investmentFrame.hasAttribute('src'))
-        investmentFrame.src='Investment.html?updated='+Date.now();
+        investmentFrame.src=investmentFrameURL();
       if (tab === 'slipApproval') {slipApprovalViewMode='date';document.getElementById('filterDate').value=getLocalDateString();renderSlipApprovalFilters();}
       if(previousTab==='slipApproval'&&tab!=='slipApproval'&&slipReturnState&&currentUser==='admin'){
         document.getElementById('filterDate').value=slipReturnState.date;
@@ -3396,6 +3425,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if(currentUser!=='admin')listenBankSlipStatuses();
       if(rememberedPage){if(currentUser==='admin'||isGroupAdmin(currentUser)){if(rememberedPage!==activeAdminTab)switchAdminTab(rememberedPage);}else if(rememberedPage!=='form')switchDsoTab(rememberedPage);}
       if(freshLogin)showLoginSalam();
+      if(currentUser==='admin')scheduleInvestmentPrefetch();
       // OCR assets load only when a slip is selected, keeping login light.
     }
 
@@ -3614,6 +3644,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
 
     function logout() {
       closeAdminSlipUpload(true);
+      cancelInvestmentPrefetch();
       portalIdleStop?.();portalLastActivity=0;
       clearTimeout(salamTimer);document.getElementById('loginSalam')?.remove();document.getElementById('deviceRecoveryButton')?.remove();document.getElementById('financialBackupButton')?.remove();document.getElementById('financialBackupSettingsSection')?.remove();document.getElementById('financialBackupModal')?.remove();deviceRecoveryBackup=null;stopPortalRecoveryWatcher();
       clearTimeout(deviceSessionExpiryTimer);portalLedger.reset();
