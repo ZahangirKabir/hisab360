@@ -18,11 +18,14 @@
   <link rel="preconnect" href="https://www.gstatic.com">
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://firebaseappcheck.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://www.google.com" crossorigin>
   <link rel="preconnect" href="https://collection-app-479e0-default-rtdb.firebaseio.com" crossorigin>
   <link rel="preload" as="script" href="assets/vendor/firebase-app-compat-13.5.1.js">
   <link rel="preload" as="script" href="assets/vendor/firebase-auth-compat-13.5.1.js">
   <link rel="preload" as="script" href="assets/vendor/firebase-database-compat-13.5.1.js">
   <link rel="preload" as="script" href="assets/vendor/firebase-app-check-compat-13.5.1.js">
+  <link rel="preload" as="script" href="assets/hisab360-user-management-v3.js?v=2026122101">
   <!-- Firebase SDKs -->
 
   <!-- Heavy libraries are lazy-loaded so Login opens faster. -->
@@ -2578,14 +2581,14 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     const prewarmedDeviceConnections=new WeakSet();
     function prewarmPortalDeviceIdentity(){
       const id=normalizeLoginId(document.getElementById('loginId')?.value);
-      if(!id||loginInProgress)return;
+      if(!id||currentUser||loginInProgress)return false;
       const key=id.toLowerCase();let known=false;
       try{known=!!localStorage.getItem('collectionDeviceUid:'+key);}catch(_){}
-      if(!known)return;
+      if(!known)return false;
       const name='portal-device-'+key;
       try{
         const app=firebase.apps.find(a=>a.name===name)||PortalAppCheck.initializeApp(firebaseConfig,name);
-        if(prewarmedDeviceConnections.has(app))return;
+        if(prewarmedDeviceConnections.has(app))return true;
         prewarmedDeviceConnections.add(app);
         // Restore the existing identity and warm the transport only; no data
         // reads, anonymous sign-in, approval, or session writes at this stage.
@@ -2593,7 +2596,19 @@ global.PortalLedger={create,sync,balance,same,snapshot};
           if(!isPortalDeviceIdentity(user)||app.auth().currentUser?.uid!==user.uid){prewarmedDeviceConnections.delete(app);return;}
           return Promise.all([ensurePortalDevicePersistence(app.auth()),waitLoginDatabase(app,3500)]);
         }).catch(()=>prewarmedDeviceConnections.delete(app));
-      }catch(_){}
+        return true;
+      }catch(_){return false;}
+    }
+    // Start existing-identity warm-up during typing, not only after leaving
+    // the ID field. Debounce and allow at most one speculative typed-ID warm-up
+    // per page. Unknown IDs cannot create identities or initiate a connection.
+    let typedDeviceWarmTimer=null,typedDeviceWarmStarted=false;
+    function scheduleTypedDeviceWarmup(){
+      clearTimeout(typedDeviceWarmTimer);
+      if(typedDeviceWarmStarted||currentUser||loginInProgress)return;
+      typedDeviceWarmTimer=setTimeout(()=>{
+        if(prewarmPortalDeviceIdentity())typedDeviceWarmStarted=true;
+      },200);
     }
     async function prepareLoginDevice(appTask){
       const app=await appTask,uid=app.auth().currentUser?.uid;
@@ -2811,7 +2826,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.21.3';
+    const APP_RELEASE_VERSION = '2026.12.22.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -7694,6 +7709,8 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     prepareCredentialPersistence().catch(()=>{});
     document.getElementById('loginPass')?.addEventListener('focus',prewarmPortalDeviceIdentity);
     document.getElementById('loginId')?.addEventListener('change',prewarmPortalDeviceIdentity);
+    document.getElementById('loginId')?.addEventListener('input',scheduleTypedDeviceWarmup);
+    scheduleTypedDeviceWarmup();
     let lastLiveRecoveryAt=0;
     function recoverActiveDataSync(force=false){
       if(!currentUser||document.hidden||!databaseConnected)return;
