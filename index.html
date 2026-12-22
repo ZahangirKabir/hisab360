@@ -27,6 +27,34 @@
   <link rel="preload" as="script" href="assets/vendor/firebase-app-check-compat-13.5.1.js">
   <link rel="preload" as="script" href="assets/hisab360-user-management-v3.js?v=2026122101">
   <!-- Firebase SDKs -->
+  <script id="portalFirebaseSdkWarmup">
+  (function(){
+   // Download and register SDK modules during HTML parsing. No Firebase app,
+   // authentication, App Check activation or database access occurs here.
+   var pending=null;
+ function load(url,timeout){return new Promise(function(resolve,reject){var script=document.createElement('script'),finished=false;var timer=setTimeout(function(){finish(new Error('SDK load timeout'));},timeout);function finish(error){if(finished)return;finished=true;clearTimeout(timer);script.onload=null;script.onerror=null;if(error){script.remove();reject(error);}else resolve();}script.src=url;script.onload=function(){finish();};script.onerror=function(){finish(new Error('SDK unavailable'));};document.head.appendChild(script);});}
+ async function ensure(file,test){
+  if(test())return;
+  var local='assets/vendor/'+file.replace('.js','-13.5.1.js');
+  var urls=[local,'https://www.gstatic.com/firebasejs/13.5.1/'+file,'https://cdn.jsdelivr.net/npm/firebase@13.5.1/'+file];
+  for(var i=0;i<urls.length;i++){if(test())return;try{await load(urls[i],i===0?5000:7000);if(test())return;}catch(error){if(test())return;}}
+  throw Error('Firebase load failed');
+ }
+   function prepare(){
+    if(pending)return pending;
+    var task=(async function(){
+   await ensure('firebase-app-compat.js',function(){return !!window.firebase;});
+   await Promise.all([ensure('firebase-auth-compat.js',function(){return !!(window.firebase&&firebase.auth);}),ensure('firebase-database-compat.js',function(){return !!(window.firebase&&firebase.database);}),ensure('firebase-app-check-compat.js',function(){return !!(window.firebase&&firebase.appCheck&&firebase.appCheck.ReCaptchaEnterpriseProvider);}).catch(function(){console.warn('Hisab360 App Check library unavailable.');})]);
+    })();
+    pending=task;
+    task.catch(function(){if(pending===task)pending=null;});
+    return task;
+   }
+   window.portalPrepareFirebaseSDKs=prepare;
+   window.portalLoadUserManagement=function(){return load('assets/hisab360-user-management-v3.js?v=2026122101',5000);};
+   prepare().catch(function(){});
+  })();
+  </script>
 
   <!-- Heavy libraries are lazy-loaded so Login opens faster. -->
 
@@ -2826,7 +2854,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.22.1';
+    const APP_RELEASE_VERSION = '2026.12.22.2';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3366,7 +3394,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       listenRealtimeData();
       // Open the small, date-scoped Admin slip query only when its page is visited.
       if(currentUser!=='admin')listenBankSlipStatuses();
-      if(rememberedPage){if(currentUser==='admin'||isGroupAdmin(currentUser)){if(rememberedPage!==activeAdminTab)switchAdminTab(rememberedPage);}else switchDsoTab(rememberedPage);}
+      if(rememberedPage){if(currentUser==='admin'||isGroupAdmin(currentUser)){if(rememberedPage!==activeAdminTab)switchAdminTab(rememberedPage);}else if(rememberedPage!=='form')switchDsoTab(rememberedPage);}
       if(freshLogin)showLoginSalam();
       // OCR assets load only when a slip is selected, keeping login light.
     }
@@ -7760,21 +7788,12 @@ global.PortalLedger={create,sync,balance,same,snapshot};
   var button=document.createElement('button');button.type='button';button.textContent='আবার চেষ্টা করুন';button.style.cssText='display:block;margin:8px auto;padding:8px 14px';button.onclick=function(){if(loading||injected)location.reload();else boot();};box.appendChild(button);
  }
  window.portalBootNotice=notice;
- function load(url,timeout){return new Promise(function(resolve,reject){var script=document.createElement('script'),finished=false;var timer=setTimeout(function(){finish(new Error('SDK load timeout'));},timeout);function finish(error){if(finished)return;finished=true;clearTimeout(timer);script.onload=null;script.onerror=null;if(error){script.remove();reject(error);}else resolve();}script.src=url;script.onload=function(){finish();};script.onerror=function(){finish(new Error('SDK unavailable'));};document.head.appendChild(script);});}
- async function ensure(file,test){
-  if(test())return;
-  var local='assets/vendor/'+file.replace('.js','-13.5.1.js');
-  var urls=[local,'https://www.gstatic.com/firebasejs/13.5.1/'+file,'https://cdn.jsdelivr.net/npm/firebase@13.5.1/'+file];
-  for(var i=0;i<urls.length;i++){if(test())return;try{await load(urls[i],i===0?5000:7000);if(test())return;}catch(error){if(test())return;}}
-  throw Error('Firebase load failed');
- }
  async function boot(){
   if(loading||started)return;if(injected){location.reload();return;}
   loading=true;var button=document.getElementById('loginBtn');button.disabled=true;
   noticeTimer=setTimeout(function(){if(!started){document.documentElement.classList.remove('portal-session-restoring');notice('অ্যাপ চালু হতে সময় লাগছে…');}},1800);
   try{
-   await ensure('firebase-app-compat.js',function(){return !!window.firebase;});
-   await Promise.all([ensure('firebase-auth-compat.js',function(){return !!(window.firebase&&firebase.auth);}),ensure('firebase-database-compat.js',function(){return !!(window.firebase&&firebase.database);}),ensure('firebase-app-check-compat.js',function(){return !!(window.firebase&&firebase.appCheck&&firebase.appCheck.ReCaptchaEnterpriseProvider);}).catch(function(){console.warn('Hisab360 App Check library unavailable.');})]);
+   await window.portalPrepareFirebaseSDKs();
    injected=true;
    await new Promise(function(resolve,reject){
     var finished=false,timer=setTimeout(function(){finish(new Error('Application initialization timeout'));},8000);
@@ -7784,7 +7803,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     var code=document.createElement('script');code.textContent=document.getElementById('portalApplicationCode').textContent+'\n;window.portalApplicationReady();';document.body.appendChild(code);
    });
    if(typeof handleLogin!=='function')throw Error('Application initialization failed');
-   await load('assets/hisab360-user-management-v3.js?v=2026122101',5000).catch(function(){console.warn('User management module unavailable.');});
+   await window.portalLoadUserManagement().catch(function(){console.warn('User management module unavailable.');});
    started=true;var status=document.getElementById('portalBootStatus');if(status)status.remove();
   }catch(error){document.documentElement.classList.remove('portal-session-restoring');notice('অ্যাপ চালু হয়নি। আবার চেষ্টা করুন।');}
   finally{clearTimeout(noticeTimer);loading=false;if(started&&typeof updateReleaseGate==='function')updateReleaseGate();}
