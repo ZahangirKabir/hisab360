@@ -1649,15 +1649,15 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
   html body.login-design-visible #loginSection #loginBtn {
     width: min(100%, var(--login-control-width)) !important;
     margin-inline: auto !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    border: 1px solid #56897580 !important;
-    color: #174837 !important;
+    background: linear-gradient(115deg, #087f52, #066b50) !important;
+    box-shadow: 0 6px 16px -5px #087f5260 !important;
+    border: 1px solid #066b50 !important;
+    color: #fff !important;
   }
   html body.login-design-visible #loginSection #loginBtn:is(:hover, :focus-visible):not(:disabled) {
-    background: #e4f3ec !important;
-    border-color: #167454 !important;
-    color: #104433 !important;
+    background: linear-gradient(115deg, #066b50, #065f46) !important;
+    border-color: #065f46 !important;
+    color: #fff !important;
   }
   @media screen and (max-height: 560px) {
     html body.login-design-visible #loginSection.login-box {
@@ -2854,7 +2854,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.22.3';
+    const APP_RELEASE_VERSION = '2026.12.23.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
