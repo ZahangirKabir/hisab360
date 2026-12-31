@@ -1,7 +1,7 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2026.12.22.1">
+<meta name="investment-release-version" content="2026.12.31.1">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -483,7 +483,7 @@ html body #app #content .investment-form-card input[type=date],html body #app #c
 #moduleMenu .module-dropdown-panel button.active::before{background:#1b8a63;box-shadow:0 0 0 3px #1b8a6315}
 #moduleMenu summary:focus-visible,#moduleMenu button:focus-visible{outline:2px solid #2c946e!important;outline-offset:2px}
 @media(max-width:600px){#moduleMenu{padding:6px!important;gap:5px!important;border-radius:13px!important}#moduleMenu>.module-dropdown>summary,#moduleMenu>button{min-height:50px!important;padding:9px!important;gap:8px!important;font-size:11.5px!important}#moduleMenu .investment-nav-icon{width:29px!important;height:29px!important;flex-basis:29px!important}}
-</style><style id="report-delete-buttons">button.investment-report-delete{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 10px;margin:3px 0 3px 6px;border:0;border-radius:7px;background:#fbecee;color:#a9424a;font:inherit;font-size:11px;cursor:pointer;box-shadow:none}button.investment-report-delete:hover{background:#f6dadd;color:#942e38}button.investment-report-delete:disabled{opacity:.5;cursor:wait}@media print{.investment-report-delete{display:none!important}}</style><style id="investment-viewer-permissions">body.investment-report-viewer #showWorkingCapital,body.investment-report-viewer #showBalanceCalculator,body.investment-report-viewer #showPettyDeclaration,body.investment-report-viewer #showPettyCash,body.investment-report-viewer #showExpenseTypes,body.investment-report-viewer #showChequeEntry,body.investment-report-viewer #showBankWithdraw,body.investment-report-viewer #showBankDeposit,body.investment-report-viewer #showBankDebit,body.investment-report-viewer #clearInvestmentData,body.investment-report-viewer .report-download,body.investment-report-viewer table button.add-row,body.investment-report-viewer table .investment-report-delete,body.investment-report-viewer .report-filter>.add-row{display:none!important}</style><style>
+</style><style id="report-delete-buttons">button.investment-report-delete{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 10px;margin:3px 0 3px 6px;border:0;border-radius:7px;background:#fbecee;color:#a9424a;font:inherit;font-size:11px;cursor:pointer;box-shadow:none}button.investment-report-delete:hover{background:#f6dadd;color:#942e38}button.investment-report-delete:disabled{opacity:.5;cursor:wait}@media print{.investment-report-delete{display:none!important}}</style><style id="investment-viewer-permissions">body.investment-report-viewer #showWorkingCapital,body.investment-report-viewer #showBalanceCalculator,body.investment-report-viewer #showPettyBreakdown,body.investment-report-viewer #showPettyDeclaration,body.investment-report-viewer #showPettyCash,body.investment-report-viewer #showExpenseTypes,body.investment-report-viewer #showChequeEntry,body.investment-report-viewer #showBankWithdraw,body.investment-report-viewer #showBankDeposit,body.investment-report-viewer #showBankDebit,body.investment-report-viewer #clearInvestmentData,body.investment-report-viewer .report-download,body.investment-report-viewer table button.add-row,body.investment-report-viewer table .investment-report-delete,body.investment-report-viewer .report-filter>.add-row{display:none!important}</style><style>
 .investment-masthead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:14px 18px;border:1px solid #d7e7e2;border-radius:14px;background:#fff;color:#173e36}.investment-masthead:has(+ #moduleMenu[hidden]){display:none}.investment-masthead img{width:34px;height:34px;object-fit:contain}.investment-masthead strong{font-size:18px}.investment-masthead small{display:block;color:#47665e}.investment-masthead>div{display:flex;align-items:center;gap:12px}
 .investment-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.investment-kpi{padding:16px;border:1px solid #d7e7e2;border-radius:14px;background:#f2faf7;color:#173e36}.investment-kpi:first-child{background:#16443a;color:#fff;border-color:#16443a}.investment-kpi strong{display:block;font-size:clamp(18px,3vw,29px);margin:6px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.investment-kpi small{display:block;font-size:12px}.investment-components td:last-child,.investment-components th:last-child{text-align:right}.investment-components tfoot th{background:#e1f1ec;color:#173e36}
 @media(max-width:620px){.investment-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.investment-kpi:first-child{grid-column:1/-1}.investment-masthead>span{display:none}}@media print{.investment-masthead{display:none}}
@@ -588,7 +588,7 @@ window.investmentReopenPettyMonthChange=function(current,month,expected,actor,ti
 window.formatInvestmentAmount=function(input){const old=input.value,pos=input.selectionStart??old.length;const count=old.slice(0,pos).replace(/,/g,'').length;const raw=old.replace(/[০-৯]/g,c=>String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/,/g,'');if(!/^\d*(\.\d{0,2})?$/.test(raw))return;const parts=raw.split('.'),whole=parts[0];const formatted=whole.replace(/\B(?=(\d{2})*\d{3}(?!\d))/g,',')+(parts.length>1?'.'+parts[1]:'');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,formatted);let i=0,n=0;while(i<formatted.length&&n<count){if(formatted[i]!==',')n++;i++;}try{input.setSelectionRange(i,i);}catch{}};
 </script><p id="access" hidden></p><h2 class="investment-masthead" style="font-size:14px;padding:8px 0;background:transparent;border:0;margin:0 0 8px">Investment &amp; Cash Management</h2><nav id="moduleMenu" class="menu" aria-label="Investment main navigation" hidden>
  <details id="navWorkingCapital" class="module-dropdown"><summary><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v3h4v-3"/></svg></span> Working Capital <span aria-hidden="true" class="dropdown-arrow">⌄</span></summary><div class="module-dropdown-panel" role="group" aria-label="Working Capital submenu"><button type="button" id="showWorkingCapital">Daily Working Capital</button><button type="button" id="showWorkingCapitalReport">Working Capital Report</button><button type="button" id="showBalanceCalculator">Working Balance Calculator</button></div></details>
- <details id="navPettyCash" class="module-dropdown"><summary><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M16 13h5M7 15h3"/></svg></span> Petty Cash <span aria-hidden="true" class="dropdown-arrow">⌄</span></summary><div class="module-dropdown-panel" role="group" aria-label="Petty Cash submenu"><button type="button" id="showPettyDeclaration">Petty Cash Balance Summary</button><button type="button" id="showPettyCash">Daily Expense</button><button type="button" id="showPettyCashReport">Petty Cash Report</button><button type="button" id="showExpenseTypes">Monthly Income Vs Expense</button></div></details>
+ <details id="navPettyCash" class="module-dropdown"><summary><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M16 13h5M7 15h3"/></svg></span> Petty Cash <span aria-hidden="true" class="dropdown-arrow">⌄</span></summary><div class="module-dropdown-panel" role="group" aria-label="Petty Cash submenu"><button type="button" id="showPettyDeclaration">Petty Cash Balance Summary</button><button type="button" id="showPettyBreakdown">Petty Cash Breakdown</button><button type="button" id="showPettyCash">Daily Expense</button><button type="button" id="showPettyCashReport">Petty Cash Report</button><button type="button" id="showExpenseTypes">Monthly Income Vs Expense</button></div></details>
  <button type="button" id="showHeadOfficeReport"><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5h10v16M14 11h6v10M2 21h20M7 8h4M7 12h4M7 16h4M17 14v3"/></svg></span> Head Office Received &amp; Transfer</button>
  <button type="button" id="showTotalInvestment"><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/></svg></span> Total Investment</button>
  <details id="navBank" class="module-dropdown"><summary><span class="investment-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 9-5 9 5H3ZM5 11v7M10 11v7M14 11v7M19 11v7M3 21h18"/></svg></span> Bank <span aria-hidden="true" class="dropdown-arrow">⌄</span></summary><div class="module-dropdown-panel" role="group" aria-label="Bank submenu"><button type="button" id="showChequeEntry">Cheque Number Entry</button><button type="button" id="showBankWithdraw"> Withdraw</button><button type="button" id="showBankDeposit">Deposit</button><button type="button" id="showBankCheque">Withdraw Report</button><button type="button" id="showBankDebit" hidden style="display:none">Bank Debit</button></div></details>
@@ -745,14 +745,16 @@ window.investmentApplyExpenseCharges=function(entries,date,timestamp){
 window.investmentToday=function(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const part=key=>parts.find(x=>x.type===key).value;return `${part('year')}-${part('month')}-${part('day')}`;};
 window.investmentCommitRecord=async function(bridge,root,key,record,{createOnly=true,expected=null,allowClosed=false}={}){
  if(record.date>window.investmentToday())throw Error('ভবিষ্যতের তারিখ নির্বাচন করা যাবে না।');
- if(root==='investmentEntries'&&record.type==='petty')allowClosed=false;
+ if(root==='investmentEntries'&&['petty','pettyBreakdown'].includes(record.type))allowClosed=false;
  if(bridge.getUser()!=='admin')throw Error('Admin Login প্রয়োজন।');const token=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');const next={...record,monthKey:record.date.slice(0,7),schemaVersion:2,writeToken:token,updatedAt:bridge.serverTimestamp};let problem='',replayed=false;
  const modify=current=>{problem='';if(!createOnly&&current===null&&expected!==null)return null;if(bridge.getUser()!=='admin'){problem='আবার Admin Login করুন।';return;}if(createOnly&&current&&record.submissionId&&current.submissionId===record.submissionId&&current.submissionFingerprint===record.submissionFingerprint){replayed=true;return current;}if(createOnly&&current){problem='এই হিসাব আগে জমা হয়েছে।';return;}if(!createOnly&&window.investmentStableJSON(current)!==window.investmentStableJSON(expected)){problem='অন্য জায়গায় হিসাব বদলেছে। Refresh করে আবার Edit করুন।';return;}return next;};
+ const syncBreakdown=root==='investmentEntries'&&record.type==='pettyBreakdown';
  const syncCalculator=root==='investmentEntries'&&record.type==='calculator';
  const syncCapital=root==='investmentEntries'&&record.type==='capital';
  const expenseDates=value=>(value?.expenses||[]).filter(row=>row.expenseType==='Bank Charge'&&row.bankName).map(row=>row.expenseDate||value.date);
  const chargeDates=root==='investmentEntries'&&record.type==='petty'?[...new Set([...expenseDates(record),...expenseDates(expected)])].sort():[];
  const project=(entries,value)=>{
+  if(syncBreakdown)window.investmentValidatePettyBreakdown(entries,value);
   const merged=syncCalculator?window.investmentSyncCalculatorReports(entries,key,value,bridge.serverTimestamp):{...entries,[key]:value};
   if(syncCalculator||syncCapital)return window.investmentCarryForward(merged,record.date,bridge.serverTimestamp);
   return chargeDates.reduce((data,date)=>window.investmentApplyExpenseCharges(data,date,bridge.serverTimestamp),merged);
@@ -775,7 +777,7 @@ window.investmentCommitRecord=async function(bridge,root,key,record,{createOnly=
   if(bridge.getUser()!=='admin')throw Error('আবার Admin Login করুন।');
   reviewedFingerprint=window.investmentStableJSON(entries);
  }
- const fast=!(root==='investmentEntries'&&record.type==='petty')&&!syncCalculator&&!syncCapital&&((root==='bankTrackerEntries'&&record.type==='withdrawal'&&record.withdrawBy==='APP')||(root==='investmentEntries'&&await window.investmentCanWriteRecords(bridge)));let result,value;
+ const fast=!(root==='investmentEntries'&&record.type==='petty')&&!syncBreakdown&&!syncCalculator&&!syncCapital&&((root==='bankTrackerEntries'&&record.type==='withdrawal'&&record.withdrawBy==='APP')||(root==='investmentEntries'&&await window.investmentCanWriteRecords(bridge)));let result,value;
  if(fast){if(root==='investmentEntries'&&!allowClosed){for(const date of new Set([record.date,expected?.date].filter(Boolean))){if((await bridge.database.ref(root+'/'+date.slice(0,7)+'_pettyMonthClosing').once('value')).exists())throw Error('মাস Close হয়েছে। এই হিসাব পরিবর্তন করা যাবে না।');}}result=await bridge.database.ref(root+'/'+key).transaction(modify,undefined,false);value=result.snapshot.val();}
  else{result=await bridge.database.ref(root).transaction(current=>{problem='';if(reviewedFingerprint!==null&&window.investmentStableJSON(current||{})!==reviewedFingerprint){problem='যাচাইয়ের পরে অন্য হিসাব বদলেছে। Refresh করে আবার দেখুন; কোনো পরিবর্তন সেভ হয়নি।';return;}if(current===null&&!createOnly&&expected!==null)return null;const entries=current||{};if(!allowClosed&&[record.date,expected?.date].filter(Boolean).some(d=>entries[d.slice(0,7)+'_pettyMonthClosing'])){problem='মাস Close হয়েছে। এই হিসাব পরিবর্তন করা যাবে না।';return;}const value=modify(entries[key]??null);if(value===undefined)return;try{return project(entries,value);}catch(error){problem=error.message;return;}},undefined,false);value=result.snapshot.val()?.[key];}
  if(!result.committed||(!createOnly&&!value))throw Error(problem||'হিসাবটি বদলেছে বা পাওয়া যাচ্ছে না। Refresh করে আবার Edit করুন।');if(value&&typeof value==='object')window.investmentRecordKeys.set(value,{root,key});return {committed:true,replayed,value,key,...(chargeDates.length?{investmentEntries:result.snapshot.val()}:{})};
@@ -806,7 +808,7 @@ if(readOnly){document.body.classList.add('investment-report-viewer');window.inve
 const database=bridge.database,menu=document.getElementById('menu'),content=document.getElementById('content');
 document.getElementById('access').hidden=true;document.getElementById('app').hidden=false;
 const banks=['Islami','Pubali','City','DBBL','Agroni','UCB','Sonali'];
-const pages=[['capital','Daily Working Capital'],['capitalReport','Working Capital Report'],['declaration','Petty Cash Balance Summary'],['petty','Daily Expense'],['pettyReport','Petty Cash Report'],['pettyTypeReport','Monthly Income Vs Expense'],['total','Total Investment']];
+const pages=[['capital','Daily Working Capital'],['capitalReport','Working Capital Report'],['declaration','Petty Cash Balance Summary'],['pettyBreakdown','Petty Cash Breakdown'],['petty','Daily Expense'],['pettyReport','Petty Cash Report'],['pettyTypeReport','Monthly Income Vs Expense'],['total','Total Investment']];
 const formDrafts=new Map();let page='capital',items={},stream=null,handler=null,dataReady=false,dataLoadError='',dataLoadTimer=null,dataLoadEpoch=0;
 const node=(tag,label)=>{const x=document.createElement(tag);if(label!==undefined)x.textContent=String(label);return x;};
 const money=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -845,6 +847,7 @@ window.addEventListener('investment-record-deleted',event=>{
 function notifyInvestmentState(){
  document.querySelectorAll('[data-submission-date]').forEach(input=>input.dispatchEvent(new Event('submission-records-updated')));
  if(page==='declaration')window.syncPettyDeclaration?.();
+  if(page==='pettyBreakdown')window.syncPettyBreakdown?.();
  if(page==='calculator')window.syncCalculatorExpenses?.();
  if(page==='capital'){window.investmentSyncOpening?.();window.investmentSyncCapitalState?.();window.investmentSyncCalculatorClosing?.();}
  render();
@@ -903,15 +906,15 @@ function cashBalances(date){let deposits=0,spentBefore=0,spentToday=0;
 function show(key){if(readOnly&&!['capitalReport','pettyReport','headOfficeReport','total'].includes(key))key='capitalReport';ensureInvestmentStream();if(page===key&&content.querySelector('form')){content.querySelector('form').dispatchEvent(new Event('investment-draft-resume'));notifyInvestmentState();return;}window.stopCalculatorWithdrawalSync?.();if(content.querySelector('form')&&page!==key)formDrafts.set(page,[...content.childNodes]);page=key;menu.replaceChildren();content.replaceChildren();
  const children=key==='capital'||key==='capitalReport'?
   [['capital','Daily Working Capital'],['capitalReport','Working Capital Report']]:
-  key==='declaration'||key==='petty'||key==='pettyReport'||key==='pettyTypeReport'?
-  [['declaration','Petty Cash Balance Summary'],['petty','Daily Expense'],['pettyReport','Petty Cash Report'],['pettyTypeReport','Monthly Income Vs Expense']]:[];
+  key==='declaration'||key==='pettyBreakdown'||key==='petty'||key==='pettyReport'||key==='pettyTypeReport'?
+  [['declaration','Petty Cash Balance Summary'],['pettyBreakdown','Petty Cash Breakdown'],['petty','Daily Expense'],['pettyReport','Petty Cash Report'],['pettyTypeReport','Monthly Income Vs Expense']]:[];
  menu.hidden=children.length===0;
  children.filter(([name])=>!readOnly||['capitalReport','pettyReport'].includes(name)).forEach(([name,label])=>{
   const button=node('button',label);button.type='button';button.classList.toggle('active',name===key);
   button.onclick=()=>show(name);menu.append(button);
  });
  if(formDrafts.has(key)){content.append(...formDrafts.get(key));content.querySelector('form')?.dispatchEvent(new Event('investment-draft-resume'));notifyInvestmentState();return;}
- if(key==='capital')capitalForm();else if(key==='calculator')balanceCalculator();else if(key==='declaration')pettyDeclaration();else if(key==='petty')pettyForm();else if(key==='headOfficeReport')headOfficeReportPage();else if(key==='pettyReport'||key==='pettyTypeReport')expenseReportPage(key);else report(key);
+ if(key==='capital')capitalForm();else if(key==='calculator')balanceCalculator();else if(key==='declaration')pettyDeclaration();else if(key==='pettyBreakdown')pettyBreakdownForm();else if(key==='petty')pettyForm();else if(key==='headOfficeReport')headOfficeReportPage();else if(key==='pettyReport'||key==='pettyTypeReport')expenseReportPage(key);else report(key);
  if(preview){items={};render();return;}
  notifyInvestmentState();
 }
@@ -1538,6 +1541,47 @@ function capitalReportTable(list,records){const table=node('table');table.classN
  const body=node('tbody');records.forEach(x=>{const tr=node('tr'),opening=x.opening||{},closing=x.closing||{},openCash=(Number(opening.cashInHand)||0)+(Number(opening.cashInOffice)||0),closeCash=(Number(closing.cashInHand)||0)+(Number(closing.cashInOffice)||0),outflow=(Number(x.transfers?.salary)||0)+(Number(x.transfers?.routeConvence)||0)+(Number(x.transfers?.petty)||0)+Object.values(x.bankCharges||{}).reduce((n,v)=>n+(Number(v)||0),0);
  const values=[dateLabel(x.date),opening.maWallet,openCash,bankTotal(opening),totalRows(x.commission),totalRows(x.headOfficeReceive),x.openingTotal,closing.maWallet,closeCash,bankTotal(closing),totalRows(x.headOfficeTransfer),outflow,capitalReportClosingBalance(x)];
  values.forEach((value,index)=>{const td=node('td',index===0?value:`${money(value)}`);tr.append(td);});const detailCell=node('td'),button=node('button','Details দেখুন');button.type='button';button.className='report-detail-button';button.onclick=()=>showCapitalClosingDetails(x);detailCell.append(button);const edit=node('button','Edit');edit.type='button';edit.className='add-row';edit.onclick=()=>window.investmentEditReport('investmentEntries',x);detailCell.append(edit);const exported=node('div');exported.className='export-transfer-details';const lines=capitalTransferLines(x);exported.textContent=(x.closing?.cashBeforeTransfer!==undefined?'Cash In Hand: '+money(x.closing.cashBeforeTransfer)+'\n':'')+(lines.length?lines.map(line=>line.label+(line.details?' · '+line.details:'')+': '+money(line.amount)).join('\n'):'No Cash Transfer')+'\nClosing Cash: '+money(x.closing?.cashInHand);detailCell.append(exported);tr.append(detailCell);body.append(tr);});table.append(body);list.append(table);}
+// The breakdown describes existing cash: never an inflow or expense.
+function pettyBreakdownCents(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>100)throw Error('১ থেকে ১০০টি Breakdown লিখুন।');
+ let total=0;for(const row of rows){if(typeof row?.details!=='string'||!row.details.trim()||row.details.trim().length>200||typeof row.amount!=='number'||!Number.isFinite(row.amount)||row.amount<0||row.amount>1e12||Math.abs(row.amount*100-Math.round(row.amount*100))>0.02)throw Error('সঠিক বিবরণ ও Amount লিখুন।');total+=Math.round(row.amount*100);if(!Number.isSafeInteger(total))throw Error('Total Amount সীমা ছাড়িয়েছে।');}return total;
+}
+function validatePettyBreakdown(entries,record){
+ if(record?.type!=='pettyBreakdown'||record.scope!=='company'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date||''))throw Error('সঠিক তারিখ দিন।');
+ if(entries[record.date.slice(0,7)+'_pettyMonthClosing'])throw Error('মাস Close হয়েছে। এই হিসাব পরিবর্তন করা যাবে না।');
+ if(pettyBreakdownCents(record.breakdown)!==Math.round(pettyReportBalances(entries,record.date).net*100))throw Error('Breakdown Total অবশ্যই Petty Cash Net Balance-এর সমান হতে হবে।');return true;
+}
+window.investmentValidatePettyBreakdown=validatePettyBreakdown;
+function pettyBreakdownForReport(entries,through){
+ const net=pettyReportBalances(entries,through).net,record=Object.values(entries||{}).filter(x=>x?.scope==='company'&&x.type==='pettyBreakdown'&&x.date<=through).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const lastBalanceDate=pettyBalanceRows(entries).filter(row=>row.date<=through).at(-1)?.date||'';
+ try{if(record&&record.date>=lastBalanceDate&&pettyBreakdownCents(record.breakdown)===Math.round(net*100))return {rows:record.breakdown,date:record.date,valid:true};}catch(_){}
+ return {rows:[],date:record?.date||'',valid:false};
+}
+window.investmentPettyBreakdownForReport=pettyBreakdownForReport;
+function pettyBreakdownForm(){
+ const box=card('Petty Cash Breakdown'),form=node('form');form.id='pettyBreakdownForm';box.classList.add('investment-form-card');
+ const date=field(section(form,'Date'),'Date','date','date',true);date.max=today();
+ const rows=repeatRows(form,'Petty Cash Breakdown',row=>{const details=field(row,'Details','breakdown_details','text',true);details.maxLength=200;field(row,'Amount','breakdown_amount','number',true);});
+ const add=rows.parentElement.querySelector(':scope > button.add-row'),append=add.onclick;add.onclick=()=>{if(rows.children.length<100)append();};
+ const summary=section(form,'Balance'),balance=field(summary,'Petty Cash Net Balance','balance'),total=field(summary,'Total Breakdown','breakdown_total');balance.disabled=total.disabled=true;
+ const {save,status}=submitTools(form,box);status.setAttribute('role','status');let busy=false,dirty=false,loading=false,expected=null,loadedDate='',signature='';
+ const collect=()=>[...rows.children].map(row=>({details:row.querySelector('[name=breakdown_details]').value.trim(),amount:amount(row.querySelector('[name=breakdown_amount]').value)}));
+ const update=()=>{const validDate=validWorkingDate(date.value)&&date.value<=today(),closed=validDate&&!!items[date.value.slice(0,7)+'_pettyMonthClosing'];let net=validDate&&dataReady?pettyReportBalances(items,date.value).net:null;balance.value=net===null?'':money(net);try{total.value=money(collect().reduce((n,x)=>n+Math.round(x.amount*100),0)/100);}catch{total.value='';}
+  save.disabled=busy||preview||readOnly||!dataReady||!validDate||closed||bridge.getUser()!=='admin';save.textContent=expected?'Update Submit':'Submit';
+  if(closed)status.textContent='মাস Close হয়েছে। পরিবর্তন করতে আগে Reopen Month করুন।';else if(!dataReady&&!preview)status.textContent=dataLoadError||'ডাটা লোড হচ্ছে…';else if(!validDate)status.textContent='সঠিক তারিখ নির্বাচন করুন।';
+ };
+ const loadRows=record=>{loading=true;rows.replaceChildren();const values=Array.isArray(record?.breakdown)&&record.breakdown.length?record.breakdown:[{details:'',amount:null}];for(const value of values.slice(0,100)){append();const row=rows.lastElementChild;row.querySelector('[name=breakdown_details]').value=value.details||'';row.querySelector('[name=breakdown_amount]').value=value.amount==null?'':money(value.amount);}loading=false;};
+ window.syncPettyBreakdown=()=>{if(!form.isConnected)return;const record=items[date.value+'_pettyBreakdown']||null,nextSignature=window.investmentStableJSON(record);if(!dirty&&(date.value!==loadedDate||signature!==nextSignature)){expected=record;loadedDate=date.value;signature=nextSignature;loadRows(record);}update();};
+ date.onchange=()=>{dirty=false;loadedDate='';status.textContent='';window.syncPettyBreakdown();};
+ form.addEventListener('input',e=>{if(loading||e.target===date)return;dirty=true;update();});
+ form.addEventListener('investment-draft-resume',()=>window.syncPettyBreakdown());
+ form.onsubmit=async e=>{e.preventDefault();if(busy||preview||readOnly||bridge.getUser()!=='admin'||!form.reportValidity())return;
+  try{if(!dataReady)throw Error('ডাটা লোড শেষ হলে আবার চেষ্টা করুন।');const day=date.value;if(!validWorkingDate(day)||day>today())throw Error('সঠিক তারিখ নির্বাচন করুন।');const key=day+'_pettyBreakdown',old=expected,record={type:'pettyBreakdown',scope:'company',date:day,breakdown:collect(),createdBy:old?.createdBy||owner,createdAt:old?.createdAt||bridge.serverTimestamp};validatePettyBreakdown(items,record);
+   busy=true;date.disabled=true;save.disabled=true;status.textContent='Saving…';const result=await window.investmentCommitRecord(bridge,'investmentEntries',key,record,{createOnly:!old,expected:old});items[key]=result.value;dirty=false;loadedDate='';window.syncPettyBreakdown();status.textContent='✅ Petty Cash Breakdown সেভ হয়েছে।';
+  }catch(error){status.textContent='Submit হয়নি: '+error.message;}finally{busy=false;date.disabled=false;update();}
+ };window.syncPettyBreakdown();
+}
 function renderInvestmentOverview(list,month){
  const summary=document.getElementById('investSummary');if(summary)summary.hidden=true;
  if(!dataReady&&!preview){list.append(node('p',dataLoadError||'হিসাব লোড হচ্ছে…'));return;}
@@ -1556,10 +1600,14 @@ function renderInvestmentOverview(list,month){
  const row=(tag,label,value)=>{const r=node('tr');r.append(node(tag,label),node(tag,value));return r;};
  const head=node('thead');head.append(row('th','Component','Amount (৳)'));table.append(head);
  const body=node('tbody'),lines=closing?[['MA Wallet',closing.maWallet],['Cash in Hand',closing.cashInHand],['Cash in Office',closing.cashInOffice],...Object.entries(closing.banks||{}).map(([bank,value])=>['Bank · '+bank,value])]:last?[['Working Capital Closing',capital]]:[];
- for(const [label,value]of [...lines,['Petty Cash Balance',petty]])body.append(row('td',label,money(Number(value)||0)));
+ for(const [label,value]of lines)body.append(row('td',label,money(Number(value)||0)));
+ const breakdown=pettyBreakdownForReport(items,through);
+ if(breakdown.valid){body.append(row('th','Petty Cash Breakdown · '+breakdown.date,''));for(const detail of breakdown.rows)body.append(row('td',detail.details,money(detail.amount)));}
+ else{body.append(row('td','Petty Cash Breakdown · '+(breakdown.date?'Update needed':'Not entered'),money(petty)));}
+
  const foot=node('tfoot');foot.append(row('th','Total Investment',money(total)));table.append(body,foot);list.append(table);
 }
-function render(){if(page==='headOfficeReport'){renderHeadOfficeReport();return;}if(['declaration','petty','pettyReport','pettyTypeReport'].includes(page)){renderPetty();return;}
+function render(){if(page==='pettyBreakdown')return;if(page==='headOfficeReport'){renderHeadOfficeReport();return;}if(['declaration','petty','pettyReport','pettyTypeReport'].includes(page)){renderPetty();return;}
  const list=document.getElementById('investList');if(!list)return;list.replaceChildren();const month=document.getElementById('investMonth')?.value||'';
  if(page==='total'){renderInvestmentOverview(list,month);return;}
  const capitalMode=document.querySelector('.report-filter')?.dataset.mode||'';
@@ -1677,7 +1725,7 @@ window.bankNavigate=type=>{bankStreamRequested=true;startBankStream();show(type)
  let bridge=null;
  try{bridge=parent!==window&&parent.location.origin===location.origin?parent.portalInvestmentContext:null;}catch(_){bridge=null;}
 
- const ids={headOfficeReport:'showHeadOfficeReport',capital:'showWorkingCapital',capitalReport:'showWorkingCapitalReport',calculator:'showBalanceCalculator',declaration:'showPettyDeclaration',petty:'showPettyCash',pettyReport:'showPettyCashReport',pettyTypeReport:'showExpenseTypes',total:'showTotalInvestment',bankRange:'showChequeEntry',bankWithdraw:'showBankWithdraw',bankDeposit:'showBankDeposit',bankCheque:'showBankCheque',bankDebit:'showBankDebit'};
+ const ids={headOfficeReport:'showHeadOfficeReport',capital:'showWorkingCapital',capitalReport:'showWorkingCapitalReport',calculator:'showBalanceCalculator',declaration:'showPettyDeclaration',pettyBreakdown:'showPettyBreakdown',petty:'showPettyCash',pettyReport:'showPettyCashReport',pettyTypeReport:'showExpenseTypes',total:'showTotalInvestment',bankRange:'showChequeEntry',bankWithdraw:'showBankWithdraw',bankDeposit:'showBankDeposit',bankCheque:'showBankCheque',bankDebit:'showBankDebit'};
  const heading=document.createElement('div');heading.id='investmentPageHeading';heading.hidden=true;
  const back=document.createElement('button');back.type='button';back.textContent='← Back';back.setAttribute('aria-label','Back to Investment menu');
  const title=document.createElement('strong');title.tabIndex=-1;heading.append(back,title);tabs.after(heading);
@@ -1711,7 +1759,7 @@ window.bankNavigate=type=>{bankStreamRequested=true;startBankStream();show(type)
   const isBank=['bankRange','bankWithdraw','bankDeposit','bankCheque','bankDebit'].includes(which);
   investment.hidden=isBank;bank.hidden=!isBank;
   Object.entries(ids).forEach(([key,id])=>document.getElementById(id).classList.toggle('active',key===which));
-  const group=which==='capital'||which==='capitalReport'||which==='calculator'?'navWorkingCapital':which==='declaration'||which==='petty'||which==='pettyReport'||which==='pettyTypeReport'?'navPettyCash':isBank?'navBank':'';
+  const group=which==='capital'||which==='capitalReport'||which==='calculator'?'navWorkingCapital':which==='declaration'||which==='pettyBreakdown'||which==='petty'||which==='pettyReport'||which==='pettyTypeReport'?'navPettyCash':isBank?'navBank':'';
   groups.forEach(item=>item.classList.toggle('active',item.id===group));
   closeDropdowns();
   if(isBank)window.bankNavigate(({bankRange:'range',bankWithdraw:'withdrawal',bankDeposit:'deposit',bankCheque:'cheque',bankDebit:'debit'})[which]);

@@ -96,3 +96,18 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  for(const backup of [{restoreVerified:true},{restoreVerified:true,lastFullAt:'invalid'},{restoreVerified:true,lastFullAt:'2026-11-14T11:00:00Z'},{restoreVerified:true,lastFullAt:'2026-11-16T11:00:00Z'},{restoreVerified:false,lastFullAt:'2026-11-15T11:00:00Z'}])assert.equal(ctx.recentProtectionBackup(backup,now),false);
  console.log(count+' standalone scripts parse; missing, invalid, stale, future and unverified protection backups rejected.');
 })();
+
+(()=>{
+ const context={window:{investmentLegacyBankCharge:()=>0},banks:['Islami']};vm.createContext(context);
+ const parts=[['const declarations=entries','function pettyDeclaration()'],['function bankChargeExpenseRows(','function reportActions('],['function pettyReportBalances(','window.investmentIncomeMonthVisible'],['function pettyBreakdownCents(','function pettyBreakdownForm(']];
+ for(const [start,end] of parts){const a=html.indexOf(start),b=html.indexOf(end,a);assert(a>=0&&b>a);vm.runInContext(html.slice(a,b),context);}
+ const entries={initial:{type:'pettyDeclaration',scope:'company',date:'2026-12-30',openingBalance:1000,receivedBalance:0}},record={type:'pettyBreakdown',scope:'company',date:'2026-12-30',breakdown:[{details:'Office',amount:600},{details:'Other',amount:400}]};
+ assert.equal(context.window.investmentValidatePettyBreakdown(entries,record),true);
+ assert.throws(()=>context.window.investmentValidatePettyBreakdown(entries,{...record,breakdown:[{details:'Mismatch',amount:1}]}),/Net Balance/);
+ entries.breakdown=record;assert.equal(context.window.investmentPettyReportBalances(entries,'2026-12-31').net,1000);assert.equal(context.window.investmentPettyBreakdownForReport(entries,'2026-12-31').valid,true);
+ assert.equal(context.window.investmentPettyBreakdownForReport(entries,'2026-12-29').valid,false);
+ entries.expense={type:'petty',scope:'company',date:'2026-12-31',expenses:[{expenseType:'Other',amount:50,note:'test'}]};
+ assert.equal(context.window.investmentPettyReportBalances(entries,'2026-12-31').net,950);assert.equal(context.window.investmentPettyBreakdownForReport(entries,'2026-12-31').valid,false);
+ entries['2026-12_pettyMonthClosing']={};assert.throws(()=>context.window.investmentValidatePettyBreakdown(entries,record),/Close/);
+ console.log('Petty Cash Breakdown reconciles, prevents double counting, rejects stale/future data and respects closed months.');
+})();
