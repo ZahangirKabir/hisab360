@@ -146,3 +146,22 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  controls.hoReportMonth.value='';controls.hoReportDirection.value='';context.renderHeadOfficeReport();assert.equal(list.children.find(x=>x.tag==='table').children.find(x=>x.tag==='tbody').children.length,4);
  console.log('Head Office all-date history, legacy fallback, duplicate prevention, filtered report and two actual transaction totals checks passed.');
 })();
+
+;(async()=>{
+ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+ const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const start=source.indexOf('    function validateNewPortalPassword('),end=source.indexOf('    async function changeUserPasswordByAdmin(',start);
+ assert(start>=0&&end>start);
+ let updated=0,reauth=0,writes=0,opens=0,failWrite=false,failOpen=false,confirmed=true;
+ const button={disabled:false,textContent:''},fields={passwordGate:{style:{display:'flex'}},appContainer:{style:{display:'none'}},gateOldPassword:{value:'OldPass123'},gateNewPassword:{value:'GoodPass456'},passwordGateError:{textContent:''}};
+ const user={uid:'uid-test',reauthenticateWithCredential:async()=>{reauth++;},updatePassword:async()=>{updated++;},getIdToken:async force=>{assert.equal(force,true);return 'mock';}};
+ const c={currentUser:'801',credentialActionEpoch:1,credentialAuth:{currentUser:user},credentialApp:{},firebase:{auth:{EmailAuthProvider:{credential:()=>({})}}},accountEmail:id=>id+'@example.invalid',saveLoginAttempts:()=>{},loginReadDeadline:fn=>fn(),writeLoginServer:async(_app,path,value)=>{assert.equal(path,'accountMeta/uid-test/forceChange');assert.equal(value,false);assert(updated>0);writes++;if(failWrite)throw Error('offline');},readLoginREST:async()=>confirmed,rememberPortalSession:async()=>{},openPortalForUser:async()=>{opens++;if(failOpen)throw Error('device failed');fields.appContainer.style.display='block';},document:{getElementById:id=>fields[id],querySelector:()=>button},loginWaitMessage:()=>'',isWrongLogin:()=>false,recordWrongLogin:()=>'',loginErrorMessage:()=>'',alert:()=>{}};
+ vm.createContext(c);vm.runInContext(source.slice(start,end),c);
+ await assert.rejects(c.updateOwnPassword('OldPass123','weak'),/৮/);assert.equal(updated,0);assert.equal(writes,0);
+ failWrite=true;await c.changePasswordAtGate();assert.equal(updated,1);assert.equal(reauth,1);assert.equal(writes,1);assert.equal(opens,0);assert.match(fields.passwordGateError.textContent,/নতুন password সেভ হয়েছে/);assert.equal(fields.gateNewPassword.value,'');
+ failWrite=false;await c.changePasswordAtGate();assert.equal(updated,1,'completion retry must not repeat password change');assert.equal(writes,2);assert.equal(opens,1);assert.equal(fields.passwordGate.style.display,'none');
+ fields.appContainer.style.display='none';fields.passwordGate.style.display='flex';failWrite=true;confirmed=false;failOpen=true;
+ await assert.rejects(c.updateOwnPassword('GoodPass456','OtherPass789'),e=>e.code==='portal/password-login-pending');assert.equal(updated,2);assert.equal(opens,2);assert.equal(fields.passwordGate.style.display,'flex');
+ c.credentialActionEpoch++;await c.changePasswordAtGate();assert.equal(updated,2);assert.equal(opens,2);
+ console.log('Forced password change: validation, acknowledged metadata, retry without repeated change, and stale-session rejection passed.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

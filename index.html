@@ -2868,7 +2868,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2026.12.27.1';
+    const APP_RELEASE_VERSION = '2027.01.01.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3567,10 +3567,52 @@ global.PortalLedger={create,sync,balance,same,snapshot};
         throw new Error('নতুন password-এ অক্ষর ও সংখ্যা রাখুন। User ID, একই অক্ষর বা দুর্বল password ব্যবহার করবেন না।');
     }
     function showPasswordGate() {
+      pendingOwnPasswordCompletion=null;
+      document.querySelector('#passwordGate .btn').textContent='পাসওয়ার্ড পরিবর্তন করুন';
       document.getElementById('gateOldPassword').value='';
       document.getElementById('gateNewPassword').value='';
       document.getElementById('passwordGateError').textContent='';
       document.getElementById('passwordGate').style.display='flex';
+    }
+    // Password and forceChange are separate Firebase operations. Never report a confirmed
+    // password update as a bad old password merely because the metadata/session step failed.
+    let pendingOwnPasswordCompletion=null;
+    function passwordChangeError(code,message){const error=new Error(message);error.code=code;return error;}
+    function assertPasswordChangeIdentity(state){
+      if(!state||currentUser!==state.id||credentialActionEpoch!==state.epoch||credentialAuth.currentUser?.uid!==state.uid)
+        throw passwordChangeError('portal/session-changed','Login session পরিবর্তিত হয়েছে। আবার Login করুন।');
+    }
+    async function finishOwnPasswordChange(state){
+      assertPasswordChangeIdentity(state);
+      if(!state.metadataSaved){
+        const path='accountMeta/'+state.uid+'/forceChange';
+        try{
+          // Use the same authenticated, App Check protected, acknowledged REST path as login.
+          // A freshly issued token avoids using the pre-password-change token.
+          await loginReadDeadline(()=>credentialAuth.currentUser.getIdToken(true));
+          assertPasswordChangeIdentity(state);
+          try{await writeLoginServer(credentialApp,path,false);}
+          catch(writeError){
+            // A lost acknowledgement does not necessarily mean the write failed.
+            assertPasswordChangeIdentity(state);
+            if(await readLoginREST(credentialApp,path)!==false)throw writeError;
+          }
+          assertPasswordChangeIdentity(state);state.metadataSaved=true;
+        }catch(error){
+          assertPasswordChangeIdentity(state);
+          throw passwordChangeError('portal/password-completion-pending','নতুন password সেভ হয়েছে। তবে Account verification সম্পন্ন হয়নি। আবার বাটন চাপুন অথবা নতুন password দিয়ে Login করুন।');
+        }
+      }
+      assertPasswordChangeIdentity(state);
+      await rememberPortalSession(state.id);
+      if(document.getElementById('appContainer').style.display!=='block'){
+        try{await openPortalForUser(state.id,{freshLogin:true});}
+        catch(error){if(error.code==='portal/device-permission-required'){document.getElementById('passwordGate').style.display='none';pendingOwnPasswordCompletion=null;throw error;}
+          throw passwordChangeError('portal/password-login-pending','Password পরিবর্তন হয়েছে। এখন লগইনে ফিরে গিয়ে নতুন password দিয়ে Login করুন।');}
+      }
+      assertPasswordChangeIdentity(state);
+      document.getElementById('passwordGate').style.display='none';pendingOwnPasswordCompletion=null;
+      return true;
     }
     async function updateOwnPassword(oldPass,newPass) {
       if (!currentUser) throw new Error('আগে লগইন করুন।');
@@ -3578,32 +3620,41 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       validateNewPortalPassword(newPass,currentUser);
       if (newPass === oldPass) throw new Error('নতুন পাসওয়ার্ড আলাদা হতে হবে।');
       const user=credentialAuth.currentUser;if(!user)throw Error('আবার Login করুন।');
-      await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(accountEmail(currentUser),oldPass));
-      saveLoginAttempts(currentUser,{count:0,until:0});
+      const state={id:currentUser,uid:user.uid,epoch:credentialActionEpoch,metadataSaved:false};
+      await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(accountEmail(state.id),oldPass));
+      assertPasswordChangeIdentity(state);
+      saveLoginAttempts(state.id,{count:0,until:0});
       await user.updatePassword(newPass);
-      await credentialApp.database().ref('accountMeta/'+user.uid+'/forceChange').set(false);
-      await rememberPortalSession(currentUser,newPass);
-      document.getElementById('passwordGate').style.display='none';
-      if (document.getElementById('appContainer').style.display !== 'block') await openPortalForUser(currentUser, {freshLogin:true});
-      return true;
+      assertPasswordChangeIdentity(state);
+      pendingOwnPasswordCompletion=state;
+      return finishOwnPasswordChange(state);
     }
     async function changePasswordAtGate() {
       const error=document.getElementById('passwordGateError');error.textContent='';
       const wait=loginWaitMessage(currentUser);if(wait){error.textContent=wait;return;}
       const button=document.querySelector('#passwordGate .btn');if(button.disabled)return;button.disabled=true;
-      try { await updateOwnPassword(document.getElementById('gateOldPassword').value,document.getElementById('gateNewPassword').value.trim());
+      try {
+        if(pendingOwnPasswordCompletion){await finishOwnPasswordChange(pendingOwnPasswordCompletion);}
+        else{await updateOwnPassword(document.getElementById('gateOldPassword').value,document.getElementById('gateNewPassword').value);}
         document.getElementById('gateOldPassword').value='';document.getElementById('gateNewPassword').value='';
         alert('পাসওয়ার্ড পরিবর্তন হয়েছে।');
-      } catch(err) {if(err.code==='portal/device-permission-required'){error.textContent='পাসওয়ার্ড পরিবর্তন হয়েছে। নতুন device-এর অনুমোদন পেলে নতুন password দিয়ে Login করুন।';return;}const wait=isWrongLogin(err)?recordWrongLogin(currentUser):'';error.textContent=wait||(isWrongLogin(err)?'বর্তমান password সঠিক নয়। আপনার login-এর password দিন।':err.code?.startsWith('auth/')?loginErrorMessage(err):'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়নি। বর্তমান password এবং কমপক্ষে ৮ অক্ষরের আলাদা নতুন password দিন।');}
-      finally{button.disabled=false;}
+      } catch(err) {
+        if(err.code==='portal/device-permission-required'){alert('পাসওয়ার্ড পরিবর্তন হয়েছে। নতুন device-এর অনুমোদন পেলে নতুন password দিয়ে Login করুন।');return;}
+        if(err.code==='portal/password-completion-pending'||err.code==='portal/password-login-pending'){
+          document.getElementById('gateOldPassword').value='';document.getElementById('gateNewPassword').value='';
+          button.textContent='Account verification আবার করুন';error.textContent=err.message;return;
+        }
+        const wait=isWrongLogin(err)?recordWrongLogin(currentUser):'';
+        error.textContent=wait||(isWrongLogin(err)?'বর্তমান password সঠিক নয়। আপনার login-এর password দিন।':err.code?.startsWith('auth/')?loginErrorMessage(err):err.code?.startsWith('portal/')||(!err.code&&/[অ-৿]/.test(err.message||''))?err.message:'Password পরিবর্তন নিশ্চিত করা যায়নি। সংযোগ যাচাই করে আবার চেষ্টা করুন।');
+      } finally{button.disabled=false;}
     }
     async function changePassword() {
-      try {await updateOwnPassword(document.getElementById('oldPassword').value,document.getElementById('newPassword').value.trim());
+      try {await updateOwnPassword(document.getElementById('oldPassword').value,document.getElementById('newPassword').value);
         document.getElementById('oldPassword').value='';document.getElementById('newPassword').value='';alert('পাসওয়ার্ড পরিবর্তন হয়েছে।');
       }catch(err){alert(err.message);}
     }
     async function changeAdminOwnPassword() {
-      try {await updateOwnPassword(document.getElementById('adminOldPassword').value,document.getElementById('adminNewPassword').value.trim());
+      try {await updateOwnPassword(document.getElementById('adminOldPassword').value,document.getElementById('adminNewPassword').value);
         document.getElementById('adminOldPassword').value='';document.getElementById('adminNewPassword').value='';alert('পাসওয়ার্ড পরিবর্তন হয়েছে।');
       }catch(err){alert(err.message);}
     }
@@ -3663,6 +3714,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       clearTimeout(salamTimer);document.getElementById('loginSalam')?.remove();document.getElementById('deviceRecoveryButton')?.remove();document.getElementById('financialBackupButton')?.remove();document.getElementById('financialBackupSettingsSection')?.remove();document.getElementById('financialBackupModal')?.remove();deviceRecoveryBackup=null;stopPortalRecoveryWatcher();
       clearTimeout(deviceSessionExpiryTimer);portalLedger.reset();
       accountDeviceCleanup?.();accountDeviceCleanup=null;if(accountDeviceRef&&accountDeviceHandler)accountDeviceRef.off('value',accountDeviceHandler);accountDeviceRef=null;accountDeviceHandler=null;portalAccountDeviceEnforced=false;
+      pendingOwnPasswordCompletion=null;
       const closingEpoch=++credentialActionEpoch;
       const closeSession=portalDeviceUid&&credentialAuth.currentUser?writeLoginREST(credentialApp,'deviceSessions/'+portalDeviceUid+'/active',false):Promise.resolve();
       portalSessionCloseTask=closeSession.catch(()=>{});
