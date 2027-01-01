@@ -128,3 +128,21 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  entries['2026-12_pettyMonthClosing']={};assert.throws(()=>context.window.investmentValidatePettyBreakdown(entries,record),/Close/);
  console.log('Petty Cash Breakdown reconciles, prevents double counting, rejects stale/future data and respects closed months.');
 })();
+
+(()=>{
+ const context={window:{}};vm.createContext(context);const start=html.indexOf('window.headOfficeReportRows='),end=html.indexOf('function headOfficeReportPage()',start);assert(start>=0&&end>start);vm.runInContext(html.slice(start,end),context);
+ const entries={legacy:{type:'capital',scope:'company',date:'2026-11-01',headOfficeReceive:{amount:1000,via:'person',personName:'A'}},current:{type:'calculator',scope:'company',date:'2026-12-01',cashCalculation:{headOfficeMovements:[{direction:'received',amount:500,balanceType:'bank',bankName:'City'},{direction:'transfer',amount:200,balanceType:'cash',personName:'A'}]}},mirror:{type:'capital',scope:'company',date:'2026-12-01',headOfficeReceive:[{amount:500,via:'bank',bankName:'City'}],headOfficeTransfer:[{amount:200,via:'person',personName:'A'}]},jan:{type:'calculator',scope:'company',date:'2027-01-01',cashCalculation:{headOfficeMovements:[{direction:'transfer',amount:100,balanceType:'cash'}]}}};
+ const rows=context.window.headOfficeReportRows(entries),all=context.window.headOfficeReportTotals(rows);
+ assert.equal(rows.length,4,'Calculator and mirrored capital movements must not be counted twice');
+ assert.equal(all.received,1500);assert.equal(all.transfer,300);assert.equal(all.payable,1200);assert.equal(all.receivable,0);
+ const filtered=context.window.headOfficeReportTotals(rows.filter(x=>x.date.startsWith('2026-12')));assert.equal(filtered.net,300);
+ const reverse=context.window.headOfficeReportTotals([{direction:'transfer',amount:100},{direction:'received',amount:25}]);assert.equal(reverse.payable,0);assert.equal(reverse.receivable,75);
+ const makeNode=(tag,text='')=>({tag,text:String(text),children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
+ const summary=makeNode('div'),list=makeNode('div'),controls={hoReportList:list,hoReportSummary:summary,hoReportMonth:{value:'2026-12'},hoReportDate:{value:''},hoReportDirection:{value:'transfer'},hoReportType:{value:''}};
+ Object.assign(context,{items:entries,dataReady:true,document:{getElementById:id=>controls[id]},today:()=> '2027-01-01',node:makeNode,money:n=>String(n),monthLabel:m=>m});
+ const a=html.indexOf('function renderHeadOfficeReport()'),b=html.indexOf('function report(key)',a);assert(a>=0&&b>a);vm.runInContext(html.slice(a,b),context);
+ context.renderHeadOfficeReport();assert.equal(summary.children[0].children[1].text,'1500');assert.equal(summary.children[1].children[1].text,'300');assert.equal(summary.children[2].children[1].text,'1200','Current payable must ignore history filters');
+ const table=list.children.find(x=>x.tag==='table');assert.equal(table.children.find(x=>x.tag==='tbody').children.length,1);
+ controls.hoReportMonth.value='';controls.hoReportDirection.value='';context.renderHeadOfficeReport();assert.equal(list.children.find(x=>x.tag==='table').children.find(x=>x.tag==='tbody').children.length,4);
+ console.log('Head Office all-date history, legacy fallback, duplicate prevention, filtered report and current payable/receivable checks passed.');
+})();

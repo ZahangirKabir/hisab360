@@ -1,7 +1,7 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2027.01.01.2">
+<meta name="investment-release-version" content="2027.01.01.3">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1472,24 +1472,28 @@ function renderPetty(){if(page==='petty')return;const list=document.getElementBy
 window.headOfficeReportRows=function(entries){
  const list=rows=>Array.isArray(rows)?rows:rows&&typeof rows==='object'?[rows]:[];
  const result=[];
- for(const [key,record]of Object.entries(entries||{})){
-  if(record?.scope!=='company'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date||''))continue;
+ const records=Object.entries(entries||{}).filter(([,record])=>record?.scope==='company'&&/^\d{4}-\d{2}-\d{2}$/.test(record.date||''));
+ // Calculator movements are authoritative on dates where that detail is available; capital is the legacy fallback.
+ const calculatorDates=new Set(records.filter(([,x])=>x.type==='calculator'&&Object.hasOwn(x.cashCalculation||{},'headOfficeMovements')).map(([,x])=>x.date));
+ for(const [key,record]of records){
   const add=(row,direction,source,index)=>{const amount=Number(String(row?.amount??'').replace(/,/g,''));if(!Number.isFinite(amount)||amount<=0)return;
    const type=row.balanceType||(row.via==='bank'?'bank':'cash');if(!['cash','bank'].includes(type)||!['received','transfer'].includes(direction))return;
    result.push({key:key+':'+direction+':'+index,date:record.date,direction,type,bankName:type==='bank'?String(row.bankName||''):'',personName:type==='cash'?String(row.personName||''):'',amount:Math.round(amount*100)/100,details:String(row.note||row.details||''),source,sourceRecord:record});};
   if(record.type==='calculator')list(record.cashCalculation?.headOfficeMovements).forEach((row,i)=>add(row,row.direction,'Working Balance Calculator',i));
+  if(record.type==='capital'&&!calculatorDates.has(record.date)){list(record.headOfficeReceive).forEach((row,i)=>add(row,'received','Daily Working Capital',i));list(record.headOfficeTransfer).forEach((row,i)=>add(row,'transfer','Daily Working Capital',i));}
  }
  return result.sort((a,b)=>b.date.localeCompare(a.date)||a.key.localeCompare(b.key));
 };
+window.headOfficeReportTotals=function(rows){const received=rows.filter(row=>row.direction==='received').reduce((total,row)=>total+Math.round(row.amount*100),0),transfer=rows.filter(row=>row.direction==='transfer').reduce((total,row)=>total+Math.round(row.amount*100),0);return {received:received/100,transfer:transfer/100,net:(received-transfer)/100,payable:Math.max(0,received-transfer)/100,receivable:Math.max(0,transfer-received)/100};};
 function headOfficeReportPage(){
  const box=card('Head Office Received & Transfer');box.classList.add('ho-report');
  reportActions(box,'Head Office Received & Transfer');
  const controls=node('div');controls.className='ho-report-controls';
- const month=node('input');month.type='month';month.id='hoReportMonth';month.hidden=true;month.value=today().slice(0,7);month.setAttribute('aria-label','Report month');
- const date=node('input');date.type='date';date.id='hoReportDate';date.setAttribute('aria-label','Report date');
+ const month=node('input');month.type='month';month.id='hoReportMonth';month.hidden=true;month.value='';month.max=today().slice(0,7);month.setAttribute('aria-label','Report month');
+ const date=node('input');date.type='date';date.id='hoReportDate';date.max=today();date.setAttribute('aria-label','Report date');
  controls.append(month,date);
  for(const [id,label,options]of [['hoReportDirection','Received / Transfer',[['','All Entries'],['received','Received'],['transfer','Transfer']]],['hoReportType','Cash / Bank',[['','Cash & Bank'],['cash','Cash'],['bank','Bank']]]]){const input=node('select');input.id=id;input.setAttribute('aria-label',label);for(const [value,text]of options){const option=node('option',text);option.value=value;input.append(option);}input.onchange=render;controls.append(input);}
- const reset=node('button','Reset');reset.type='button';reset.className='add-row';reset.onclick=()=>{month.value=today().slice(0,7);date.value='';document.getElementById('hoReportDirection').value='';document.getElementById('hoReportType').value='';render();};controls.append(reset);
+ const reset=node('button','All Dates');reset.type='button';reset.className='add-row';reset.onclick=()=>{month.value='';date.value='';document.getElementById('hoReportDirection').value='';document.getElementById('hoReportType').value='';month.dispatchEvent(new Event('input',{bubbles:true}));date.dispatchEvent(new Event('input',{bubbles:true}));render();};controls.append(reset);
  month.onchange=()=>{date.value='';render();};date.onchange=()=>{if(date.value)month.value=date.value.slice(0,7);render();};const actions=box.querySelector('.report-export-actions');if(actions)controls.append(actions);box.append(controls);
  const summary=node('div');summary.id='hoReportSummary';summary.className='petty-summary-cards';box.append(summary);
  const list=node('div');list.id='hoReportList';list.className='scroll';box.append(list);
@@ -1500,14 +1504,17 @@ function renderHeadOfficeReport(){
  const list=document.getElementById('hoReportList'),summary=document.getElementById('hoReportSummary');if(!list)return;list.replaceChildren();summary.replaceChildren();
  if(!dataReady){list.append(node('p',dataLoadError||'তথ্য লোড হচ্ছে…'));return;}
  const month=document.getElementById('hoReportMonth').value,date=document.getElementById('hoReportDate').value,direction=document.getElementById('hoReportDirection').value,type=document.getElementById('hoReportType').value;
- const rows=window.headOfficeReportRows(items).filter(row=>(date?row.date===date:!month||row.date.startsWith(month))&&(!direction||row.direction===direction)&&(!type||row.type===type));
- const sum=kind=>rows.filter(row=>row.direction===kind).reduce((total,row)=>total+Math.round(row.amount*100),0)/100,received=sum('received'),transfer=sum('transfer');
- for(const [label,value]of [['Total Received',received],['Total Transfer',transfer],['Net Received',Math.round((received-transfer)*100)/100]]){const tile=node('section');tile.className='petty-summary-card';tile.append(node('span',label),node('strong',money(value)));summary.append(tile);}
+ const history=window.headOfficeReportRows(items).filter(row=>row.date<=today()),all=window.headOfficeReportTotals(history);
+ const rows=history.filter(row=>(date?row.date===date:!month||row.date.startsWith(month))&&(!direction||row.direction===direction)&&(!type||row.type===type));
+ const selected=window.headOfficeReportTotals(rows),received=selected.received,transfer=selected.transfer;
+ const balanceLabel=all.net<0?'Receivable from Head Office':'Head Office Payable',balanceAmount=all.net<0?all.receivable:all.payable;
+ for(const [label,value]of [['Total Received (All Dates)',all.received],['Total Transfer (All Dates)',all.transfer],[balanceLabel+' (All Dates)',balanceAmount]]){const tile=node('section');tile.className='petty-summary-card';tile.append(node('span',label),node('strong',money(value)));summary.append(tile);}
  const heading=node('div');heading.className='expense-report-title';heading.append(node('h2','M/S. Mostafa'),node('p','Head Office Received & Transfer · '+(date||monthLabel(month)||'All Dates')+' · '+(direction?direction==='received'?'Received':'Transfer':'All Entries')+' · '+(type?type==='bank'?'Bank':'Cash':'Cash & Bank')));list.append(heading);
  const table=node('table');table.className='ho-report-table';const head=node('thead'),hr=node('tr');['Date','Entry','Cash / Bank','Bank / Person Name','Received','Transfer','Details / Source','Edit'].forEach(text=>hr.append(node('th',text)));head.append(hr);table.append(head);
  const body=node('tbody');for(const record of rows){const tr=node('tr');for(const text of [record.date,record.direction==='received'?'Received':'Transfer',record.type==='bank'?'Bank':'Cash',record.bankName||record.personName||'—',record.direction==='received'?money(record.amount):'—',record.direction==='transfer'?money(record.amount):'—',[record.details,record.source].filter(Boolean).join(' · ')])tr.append(node('td',text));tr.children[1].className='ho-'+record.direction;tr.children[4].className='ho-money ho-received';tr.children[5].className='ho-money ho-transfer';const cell=node('td'),edit=node('button','Edit');edit.type='button';edit.className='add-row';edit.onclick=()=>window.investmentEditReport('investmentEntries',record.sourceRecord);cell.append(edit);tr.append(cell);body.append(tr);}
  if(!rows.length){const tr=node('tr'),cell=node('td','নির্বাচিত সময়ে Head Office-এর কোনো Received / Transfer নেই।');cell.colSpan=8;tr.append(cell);body.append(tr);}table.append(body);
- const foot=node('tfoot'),total=node('tr'),label=node('th','Total');label.colSpan=4;total.append(label,node('th',money(received)),node('th',money(transfer)),node('th','Net Received: '+money(Math.round((received-transfer)*100)/100)),node('th',''));foot.append(total);table.append(foot);list.append(table);
+ const foot=node('tfoot'),total=node('tr'),label=node('th','Filtered Total');label.colSpan=4;total.append(label,node('th',money(received)),node('th',money(transfer)),node('th','Net Received: '+money(selected.net)),node('th',''));foot.append(total);
+ const lifetime=node('tr'),lifetimeLabel=node('th','All Dates Total');lifetimeLabel.colSpan=4;lifetime.append(lifetimeLabel,node('th',money(all.received)),node('th',money(all.transfer)),node('th',balanceLabel+': '+money(balanceAmount)),node('th',''));foot.append(lifetime);table.append(foot);list.append(table);
 }
 
 function report(key){
