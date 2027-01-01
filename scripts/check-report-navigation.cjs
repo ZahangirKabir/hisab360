@@ -87,6 +87,32 @@ const fs=require('node:fs');
  if(await page.locator('.petty-header-filters,.petty-header-actions').count())throw Error('Income controls remained on another report');
  console.log('Monthly Income Vs Expense mobile/desktop header, download target and navigation passed.');
 
+
+ // A short/empty Investment report lives in an auto-sized iframe. Its fixed
+ // calendar must grow the frame, stay open on resize, and shrink on dismissal.
+ const fit=fs.readFileSync('index.html','utf8').match(/<script id="investment-content-height">([\s\S]*?)<\/script>/)[1];
+ const picker=fs.readFileSync('assets/hisab360-date-picker-v3.js','utf8');
+ const pickerCss=fs.readFileSync('assets/hisab360-date-picker-v2.css','utf8');
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:900});
+  await page.setContent('<iframe id="investmentFrame" style="width:100%;height:80px;border:0"></iframe>');
+  const child=await page.locator('#investmentFrame').elementHandle().then(e=>e.contentFrame());
+  await child.setContent('<style>body{margin:0;padding:4px}</style><div class="report-filter"><button>Date Wise</button><button>Month Wise</button><input type="date" id="capitalReportDate" value="2025-12-01" aria-label="Report date"><input type="month" id="capitalReportMonth" hidden></div><div>No records</div>');
+  await child.addStyleTag({content:pickerCss});await child.addScriptTag({content:picker});await page.addScriptTag({content:fit});
+  await page.waitForTimeout(120);
+  const initial=await page.locator('#investmentFrame').evaluate(e=>e.clientHeight);
+  await child.locator('.smart-period-trigger:visible').click();
+  await page.waitForFunction(()=>{const f=document.getElementById('investmentFrame'),p=f?.contentDocument?.querySelector('.smart-period-panel');return p&&p.clientHeight>=p.scrollHeight-2&&p.getBoundingClientRect().bottom<=f.clientHeight;});
+  const state=await child.locator('.smart-period-panel').evaluate(p=>({height:p.clientHeight,scroll:p.scrollHeight,top:p.getBoundingClientRect().top,bottom:p.getBoundingClientRect().bottom,viewport:innerHeight,right:p.getBoundingClientRect().right,width:innerWidth}));
+  if(state.height<200||state.scroll>state.height+2||state.top<0||state.bottom>state.viewport||state.right>state.width)throw Error('Calendar clipped in empty report '+JSON.stringify({width,state}));
+  await child.getByRole('button',{name:'Previous month'}).click();
+  await child.getByRole('button',{name:'View Month'}).click();
+  if(await child.locator('#capitalReportMonth').inputValue()!=='2025-11')throw Error('Month selection did not commit');
+  await page.waitForFunction(h=>document.getElementById('investmentFrame').clientHeight<=h+2,initial);
+  if(await child.locator('.smart-period-panel').count())throw Error('Calendar failed to close');
+ }
+ console.log('Empty embedded Working Capital report calendar: desktop/mobile visibility, month selection and restored iframe height passed.');
+
  console.log(checked+' populated report/viewport combinations: conditional local scrolling, contiguous grouped headers, sticky positions and filter toggles passed.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1);});
