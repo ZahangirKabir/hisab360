@@ -109,17 +109,22 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  entries.expense={type:'petty',scope:'company',date:'2026-12-31',expenses:[{expenseType:'Other',amount:50,note:'test'}]};
  assert.equal(context.window.investmentPettyReportBalances(entries,'2026-12-31').net,950);assert.equal(context.window.investmentPettyBreakdownForReport(entries,'2026-12-31').valid,false);
 
- // The report shows monthly expenses separately, never counting them again.
+ // The report accrues unclosed-month expenses separately, never counting them again.
  entries.capital={type:'capital',scope:'company',date:'2026-12-30',amount:5000};
  entries.januaryExpense={type:'petty',scope:'company',date:'2027-01-01',expenses:[{expenseType:'Other',amount:25,note:'test'}]};
  const makeNode=(tag,text='')=>({tag,text:String(text),children:[],append(...nodes){this.children.push(...nodes);}});
  Object.assign(context,{items:entries,dataReady:true,preview:false,document:{getElementById:()=>null},today:()=> '2027-01-01',node:makeNode,money:n=>String(n),monthLabel:m=>m});
  const start=html.indexOf('function renderInvestmentOverview(list,month)'),end=html.indexOf('function render(){',start);assert(start>=0&&end>start);vm.runInContext(html.slice(start,end),context);
- for(const [month,expense,total] of [['2026-12',50,5950],['2027-01',25,5925]]){
+ for(const [month,expense,total] of [['2026-12',50,5950],['2027-01',75,5925]]){
   const list=makeNode('div');context.renderInvestmentOverview(list,month);const table=list.children.find(x=>x.tag==='table'),body=table.children.find(x=>x.tag==='tbody'),foot=table.children.find(x=>x.tag==='tfoot');
   const expenseRow=body.children.find(x=>x.children[0].text.startsWith('Till Date Expense'));assert.equal(expenseRow.children[1].text,String(expense));
   assert.equal(foot.children[0].children[1].text,String(total),'Till Date Expense must not be deducted again');
  }
+ // Closing one month removes only its expenses; reopening restores them.
+ assert.equal(context.window.investmentPettyUnclosedTillDateExpense(entries,'2027-01-01'),75);
+ entries['2026-12_pettyMonthClosing']={};assert.equal(context.window.investmentPettyUnclosedTillDateExpense(entries,'2027-01-01'),25);
+ assert.equal(context.window.investmentPettyUnclosedTillDateExpense(entries,'2026-12-31'),0);
+ delete entries['2026-12_pettyMonthClosing'];assert.equal(context.window.investmentPettyUnclosedTillDateExpense(entries,'2027-01-01'),75);
  entries['2026-12_pettyMonthClosing']={};assert.throws(()=>context.window.investmentValidatePettyBreakdown(entries,record),/Close/);
  console.log('Petty Cash Breakdown reconciles, prevents double counting, rejects stale/future data and respects closed months.');
 })();
