@@ -1,7 +1,7 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2027.01.01.1">
+<meta name="investment-release-version" content="2027.01.01.2">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1432,6 +1432,9 @@ function pettyReportBalances(entries,through,byExpenseDate=false){
  };
 }
 window.investmentPettyReportBalances=pettyReportBalances;
+// Total Investment shows accrued expenses from unclosed months only.
+function pettyUnclosedTillDateExpense(entries,through){return expenseRows(entries,'','',true).filter(row=>row.date<=through&&!entries[row.date.slice(0,7)+'_pettyMonthClosing']).reduce((cents,row)=>cents+Math.round(row.amount*100),0)/100;}
+window.investmentPettyUnclosedTillDateExpense=pettyUnclosedTillDateExpense;
 
 window.investmentIncomeMonthVisible=(entries,month,explicit=false)=>explicit||!entries?.[month+'_pettyMonthClosing'];
 window.investmentCommissionIncomeMonth=function(receivedDate){const match=String(receivedDate||'').match(/^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/);if(!match)return '';return new Date(Date.UTC(Number(match[1]),Number(match[2])-2,1)).toISOString().slice(0,7);};
@@ -1590,7 +1593,7 @@ function renderInvestmentOverview(list,month){
  const last=Object.values(items).filter(x=>x?.scope==='company'&&x.type==='capital'&&x.date<=through).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0))[0];
  const petty=pettyReportBalances(items,through).net;
  const expenseThrough=month===today().slice(0,7)?today():through;
- const tillDateExpense=pettyReportBalances(items,expenseThrough,true).expense;
+ const tillDateExpense=pettyUnclosedTillDateExpense(items,expenseThrough);
  if(!last&&!pettyBalanceRows(items).some(x=>x.date<=through)){list.append(node('p','এই মাসের শেষ তারিখ পর্যন্ত কোনো হিসাব পাওয়া যায়নি।'));return;}
  const closing=last?.closing,capital=closing?capitalReportClosingBalance(last):Number(last?.amount)||0,total=Math.round((capital+petty)*100)/100;
  const grid=node('div');grid.className='investment-kpis';
