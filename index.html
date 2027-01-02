@@ -1776,7 +1776,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
         </div>
         <div class="filter-group range-filter">
           <label>DSO Range To</label>
-          <input type="number" id="filterDsoEnd" value="846" onchange="applyAdminFilters()">
+          <input type="number" id="filterDsoEnd" value="847" onchange="applyAdminFilters()">
         </div>
         
         <div class="filter-group dso-filter" style="flex: 2; min-width: 220px;">
@@ -1807,7 +1807,7 @@ html body #appContainer #adminFilterPanel #filterDsoCheckboxContainer .dso-dropd
         <div class="missing-box" id="missingDsoBox" hidden>
           <h3>
             <span>⚠️ রিপোর্ট জমা দিতে বাকি আছে (<span id="missingCount">0</span> জন DSO)</span>
-            <span style="font-size: 11px; font-weight: normal; color: #555;" id="missingRangeText">Range: 801 to 846</span>
+            <span style="font-size: 11px; font-weight: normal; color: #555;" id="missingRangeText">Range: 801 to 847</span>
           </h3>
           <div class="missing-list" id="missingDsoList"></div>
         </div>
@@ -2868,7 +2868,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       serverTimestamp: firebase.database.ServerValue.TIMESTAMP
     };
     // Increment on every index.html deployment. Open pages compare against this value.
-    const APP_RELEASE_VERSION = '2027.01.01.2';
+    const APP_RELEASE_VERSION = '2027.01.02.1';
     // Track Investment.html independently. Future Investment updates do not require changing index.html.
     let loadedInvestmentVersion = null;
     let firebaseReleaseMismatch = false, hostedReleaseMismatch = false, hostedReleaseCheckedAt = 0, releaseCheckPromise = null;
@@ -3275,7 +3275,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
     let portalCurrentRole='';
     function isPortalReportViewer(){return portalCurrentRole==='report_viewer';}
     let portalDsoRegistry={};
-    function portalDsoIds(){return [...new Set([...Array.from({length:46},(_,i)=>String(801+i)),...Object.keys(portalDsoRegistry).filter(id=>/^\d{3,6}$/.test(id)&&Number(id)>=801)])].sort((a,b)=>Number(a)-Number(b));}
+    function portalDsoIds(){return [...new Set([...Array.from({length:47},(_,i)=>String(801+i)),...Object.keys(portalDsoRegistry).filter(id=>/^\d{3,6}$/.test(id)&&Number(id)>=801)])].sort((a,b)=>Number(a)-Number(b));}
     function isKnownPortalDsoId(value){const id=String(value??'').trim();return portalDsoIds().includes(id);}
     function dailyDsoSelectionIssue(){
       for(const [container,idClass,amountClass,label]of [['dsoReceivedContainer','dso-rec-id','dso-rec-amt','DSO Receive'],['dsoTransferContainer','dso-trans-id','dso-trans-amt','DSO Transfer']]){
@@ -6699,9 +6699,7 @@ global.PortalLedger={create,sync,balance,same,snapshot};
       if (isNaN(endRange)) endRange = Number(portalDsoIds().at(-1));
       if (startRange > endRange) [startRange, endRange] = [endRange, startRange];
 
-      const ids = new Set();
-      for (let i = startRange; i <= endRange; i++) ids.add(String(i));
-      return ids;
+      return new Set(portalDsoIds().filter(id=>Number(id)>=startRange&&Number(id)<=endRange));
     }
 
 
