@@ -244,7 +244,7 @@ await page.goto('about:blank');await page.setContent(html);
 const pickerNames=['populateDsoDropdown','getSelectedDsoValues','filterDsoPickerOptions','updateDsoDropdownText','toggleDsoDropdown','positionDsoPicker','closeDsoDropdown','handleDsoCheckboxChange','selectAllDsos','clearDsoSelection'];
 const pickerCode=pickerNames.map(name=>{const start=source.indexOf('    function '+name+'('),end=source.indexOf('\n    }',start)+6;if(start<0||end<6)throw Error('Missing picker function '+name);return source.slice(start,end);}).join('\n');
 await page.evaluate(code=>{
- window.currentUser='admin';window.SUB_ADMIN_GROUPS={};window.portalDsoIds=()=>Array.from({length:46},(_,i)=>String(801+i));
+ window.currentUser='admin';window.SUB_ADMIN_GROUPS={};window.testDsoCount=47;window.portalDsoIds=()=>Array.from({length:window.testDsoCount},(_,i)=>String(801+i));
  window.isGroupAdmin=()=>false;window.getSelectedAdminGroup=()=>'';window.getAvailableDsoFilterIds=window.portalDsoIds;window.applyAdminFilters=()=>{};
  document.querySelector('#loginSection').style.display='none';document.body.classList.remove('login-design-visible');
  document.querySelector('#appContainer').style.display='block';document.querySelector('#adminView').style.display='block';document.querySelector('#adminFilterPanel').classList.remove('is-collapsed');
@@ -263,7 +263,9 @@ await page.locator('#dsoPickerSearch').fill('৮২৩');
 if(await page.locator('#dsoPickerGrid .dso-checkbox-item:visible').count()!==1)throw Error('DSO picker search failed');
 await page.locator('#dsoPickerGrid .dso-checkbox-item:visible input').check();
 if(!await page.locator('#dsoMultiSelectToggle').innerText().then(x=>x.includes('823')))throw Error('DSO selection failed');
-await page.evaluate(()=>window.selectAllDsos());if(await page.locator('.dso-chk:checked').count()!==46)throw Error('Select all failed');
+await page.evaluate(()=>window.selectAllDsos());if(await page.locator('.dso-chk:checked').count()!==47)throw Error('Select all failed');
+await page.evaluate(()=>{window.testDsoCount=48;window.populateDsoDropdown(null);});if(await page.locator('.dso-chk:checked').count()!==48)throw Error('New DSO not included after select all');
+await page.evaluate(()=>{document.querySelectorAll('.dso-chk').forEach(x=>x.checked=x.value==='823');window.testDsoCount=49;window.populateDsoDropdown(null);});if(await page.locator('.dso-chk:checked').count()!==1||await page.locator('.dso-chk:checked').inputValue()!=='823')throw Error('Explicit DSO selection lost on roster sync');
 await page.evaluate(()=>window.clearDsoSelection());if(await page.locator('.dso-chk:checked').count())throw Error('Clear all failed');
 console.log('Compact DSO picker: viewport bounds, 16px checkboxes, aligned 38px rows, scrolling, Bangla search and multi-selection passed.');
 
