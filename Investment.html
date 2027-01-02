@@ -1,7 +1,7 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2027.01.02.1">
+<meta name="investment-release-version" content="2027.01.02.2">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1250,11 +1250,11 @@ function balanceCalculator(){
     applyWithdrawalRows(verified);bankSyncError=false;if(!dsoSyncError)status.textContent='';choice.onchange();
    }catch(e){if(revision===bankRevision)failedBank(e);}
   };
-  let cancel=()=>{},cancelDso=()=>{};const stop=()=>{cancel();cancelDso();if(window.stopCalculatorWithdrawalSync===stop)window.stopCalculatorWithdrawalSync=null;};
+  let cancel=()=>{},cancelDso=()=>{};const stop=()=>{cancel();cancelDso();window.removeEventListener('investment-dso-roster-changed',syncDso);if(window.stopCalculatorWithdrawalSync===stop)window.stopCalculatorWithdrawalSync=null;};
   window.stopCalculatorWithdrawalSync=stop;cancel=window.investmentWatchData(bridge,'bankTrackerEntries',handler,failedBank,selectedDate);
   const failedDso=e=>{if(!form.isConnected||epoch!==sourceEpoch||date.value!==selectedDate)return;dsoSyncError=true;status.textContent='DSO Daily Report সিঙ্ক হয়নি: '+e.message;paint();};
   let dsoRevision=0;
-  cancelDso=window.investmentWatchData(bridge,'ledgerAccounts',async snap=>{
+  const syncDso=async snap=>{
    if(!form.isConnected||epoch!==sourceEpoch||date.value!==selectedDate||String(bridge.getUser())!==owner){stop();return;}
    const revision=++dsoRevision;dsoSyncError=true;paint();
    try{
@@ -1262,7 +1262,8 @@ function balanceCalculator(){
     if(revision!==dsoRevision||!form.isConnected||epoch!==sourceEpoch||date.value!==selectedDate||String(bridge.getUser())!==owner)return;
     applyDsoTotals(selectedDateDsoTotals({},verified,selectedDate));status.textContent='';dsoSyncError=false;choice.onchange();
    }catch(e){if(revision===dsoRevision)failedDso(e);}
-  },failedDso,selectedDate);
+  };
+  window.addEventListener('investment-dso-roster-changed',syncDso);cancelDso=window.investmentWatchData(bridge,'ledgerAccounts',syncDso,failedDso,selectedDate);
  }
  function applyDsoTotals(totals){
   approved=totals.bankDeposits;

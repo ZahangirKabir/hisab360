@@ -1,22 +1,66 @@
-
 (function(){
  const initialGroups=Object.fromEntries(Object.entries(SUB_ADMIN_GROUPS).map(([id,ids])=>[id,[...ids]]));
- function applyRegistry(value){
-  const previous=JSON.stringify(portalDsoRegistry);portalDsoRegistry=value&&typeof value==='object'?value:{};
+ let ref=null,handler=null,actor='',app=null,epoch=0,revision=0,ready=false,pending=null,retryTimer=null;
+ function normalize(value){
+  return Object.fromEntries(Object.entries(value&&typeof value==='object'?value:{}).filter(([id,row])=>/^\d{3,6}$/.test(id)&&Number(id)>=801&&String(Number(id))===id&&Object.hasOwn(initialGroups,row?.assignedAdmin)).sort(([a],[b])=>Number(a)-Number(b)).map(([id,row])=>[id,{assignedAdmin:row.assignedAdmin,enabled:row.enabled!==false}]));
+ }
+ function applyRegistry(value,notify=true){
+  const previous=JSON.stringify(portalDsoRegistry),oldMax=Number(portalDsoIds().at(-1)),priorGroup=isGroupAdmin(currentUser)?[...SUB_ADMIN_GROUPS[currentUser]].sort().join('|'):'';
+  portalDsoRegistry=normalize(value);
+  if(previous===JSON.stringify(portalDsoRegistry))return;
   for(const [id,ids]of Object.entries(initialGroups))SUB_ADMIN_GROUPS[id]=new Set(ids);
   for(const [id,record]of Object.entries(portalDsoRegistry)){
-   if(!/^\d{3,6}$/.test(id)||!Object.hasOwn(SUB_ADMIN_GROUPS,record?.assignedAdmin))continue;
    for(const group of Object.values(SUB_ADMIN_GROUPS))group.delete(id);
-   if(record.enabled!==false)SUB_ADMIN_GROUPS[record.assignedAdmin].add(id);
+   if(record.enabled)SUB_ADMIN_GROUPS[record.assignedAdmin].add(id);
   }
-  if(previous!==JSON.stringify(portalDsoRegistry)){try{refreshPortalDsoTransferOptions();}catch(_){} }
-  if(previous!==JSON.stringify(portalDsoRegistry)&&currentUser){
-   try{populateDsoDropdown({});}catch(_){}
-   const end=document.getElementById('filterDsoEnd');if(end&&Number(end.value)<Number(portalDsoIds().at(-1)))end.value=portalDsoIds().at(-1);
-   if(isGroupAdmin(currentUser)){realtimeListenerAttached=false;listenRealtimeData();}
+  if(!notify||!currentUser)return;
+  const end=document.getElementById('filterDsoEnd'),start=document.getElementById('filterDsoStart');
+  // Preserve a deliberately narrowed range; expand the default full roster.
+  if(end&&(!end.value||Number(end.value)===oldMax&&(!start?.value||Number(start.value)===801)))end.value=portalDsoIds().at(-1);
+  try{refreshPortalDsoTransferOptions();}catch(_){}
+  if(currentUser==='admin'||isGroupAdmin(currentUser)){
+   try{populateDsoDropdown(globalAllData);populateAdminFilter();}catch(_){}
+   if(isGroupAdmin(currentUser)&&priorGroup!==[...SUB_ADMIN_GROUPS[currentUser]].sort().join('|')){realtimeListenerAttached=false;listenRealtimeData();}
+   else try{applyAdminFilters(true);}catch(_){}
   }
+  try{const frame=document.getElementById('investmentFrame')?.contentWindow;frame?.dispatchEvent(new frame.Event('investment-dso-roster-changed'));}catch(_){}
  }
- try{firebase.app().database().ref('appConfig/dsoAssignments').on('value',snapshot=>applyRegistry(snapshot.val()),()=>{});}catch(_){}
+ function active(){return !!app&&currentUser===actor&&portalFinancialApp===app;}
+ function retry(){clearTimeout(retryTimer);if(active())retryTimer=setTimeout(()=>{if(active()){attach();void refresh(true).catch(()=>{});}},10000);}
+ function refresh(force=false){
+  if(!active())return Promise.reject(Error('DSO তালিকা যাচাই করতে Login করুন।'));
+  if(pending&&!force)return pending;
+  const e=epoch,v=++revision,source=app;ready=false;
+  let task;task=Promise.resolve().then(()=>readLoginREST(source,'appConfig/dsoAssignments')).then(value=>{
+   if(e!==epoch||!active())throw Error('Login session পরিবর্তিত হয়েছে।');
+   if(v!==revision)return pending&&pending!==task?pending:undefined;
+   applyRegistry(value);ready=true;clearTimeout(retryTimer);if(!ref)retry();
+  }).catch(error=>{if(e===epoch&&v===revision&&active()){ready=false;retry();}throw error;}).finally(()=>{if(pending===task)pending=null;});
+  pending=task;return task;
+ }
+ function attach(){
+  if(!active()||ref)return;
+  ref=app.database().ref('appConfig/dsoAssignments');
+  handler=()=>{if(active())void refresh(true).catch(()=>{});};
+  const failed=()=>{if(!active())return;try{ref?.off('value',handler);}catch(_){}ref=null;handler=null;ready=false;retry();};
+  try{ref.on('value',handler,failed);}catch(_){failed();}
+ }
+ function resume(){if(active()){attach();void refresh(true).catch(()=>{});}}
+ window.portalStopDsoRegistrySync=function(){
+  ++epoch;++revision;clearTimeout(retryTimer);try{ref?.off('value',handler);}catch(_){}ref=null;handler=null;app=null;actor='';ready=false;pending=null;
+  window.removeEventListener?.('online',resume);applyRegistry({},false);
+ };
+ window.portalStartDsoRegistrySync=function(){
+  if(!currentUser||!portalFinancialApp)return;
+  if(active()){attach();return;}
+  window.portalStopDsoRegistrySync();app=portalFinancialApp;actor=currentUser;window.addEventListener?.('online',resume);attach();void refresh().catch(()=>{});
+ };
+ window.portalEnsureDsoRegistry=async function(force=false){
+  if(!active())window.portalStartDsoRegistrySync();
+  if(!ready||force)await refresh(force);
+  if(!active()||!ready)throw Error('DSO তালিকা Server থেকে যাচাই হয়নি। Refresh করুন।');
+ };
+ if(currentUser)window.portalStartDsoRegistrySync();
  window.changePortalNewUserRole=function(){const viewer=document.getElementById('newPortalUserRole').value==='report_viewer';document.getElementById('newUserAssignedAdminField').hidden=viewer;const input=document.getElementById('newDsoUserId');input.removeAttribute('pattern');input.inputMode=viewer?'text':'numeric';if(viewer&&/^\d+$/.test(input.value))input.value='';};
  window.createPortalDsoUser=async function(event){
   event.preventDefault();if(currentUser!=='admin')return;
@@ -46,6 +90,7 @@
    if(!viewer){updates['accountMeta/'+assignedUid+'/allowedDso/'+id]=true;
    updates['appConfig/dsoAssignments/'+id]={assignedAdmin,enabled:true};}
    await financialDb.ref().update(updates);saved=true;
+   if(!viewer&&currentUser==='admin'){++revision;try{applyRegistry({...portalDsoRegistry,[id]:{assignedAdmin,enabled:true}});}catch(_){}void refresh(true).catch(()=>{});}
    document.getElementById('newDsoTemporaryPassword').value='';document.getElementById('newDsoConfirmPassword').value='';
    status.textContent='✅ '+(viewer?'Report Viewer':'DSO')+' '+id+' তৈরি হয়েছে।'+(viewer?'':'\nAssigned Admin: '+assignedAdmin)+'\nপ্রথম login-এ password পরিবর্তন করতে হবে। নতুন device হলে Device Permission দিন।';
    document.getElementById('newDsoUserId').value=viewer?'':String(Number(id)+1);
