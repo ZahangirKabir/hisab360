@@ -1,7 +1,7 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisab360 · Investment</title>
-<meta name="investment-release-version" content="2027.01.01.6">
+<meta name="investment-release-version" content="2027.01.02.1">
 <style>
 :root{--teal:#00695c;--deep:#004d40;--light:#e0f2f1;--ink:#17342e;--muted:#58736b;--line:#d9e8e3;--canvas:#f4f7f6;--white:#fff;--focus:#00897b}
 *{box-sizing:border-box}
@@ -1077,7 +1077,7 @@ function selectedDateDsoTotals(legacy,ledger,selectedDate){
  const groupTeams={adminSadar:'Sadar',adminSaturia:'Saturia',adminSingair:'Singair',adminGhior:'Shivalaya'};
  for(const [group,team]of Object.entries(groupTeams))if(Array.isArray(groups?.[group]))teams[team]=groups[group].map(String);
  const configuredIds=typeof bridge.getAllowedDsoIds==='function'?bridge.getAllowedDsoIds():null;
- const dsoIds=new Set(Array.isArray(configuredIds)&&configuredIds.length?configuredIds.map(String):Object.values(teams).flat());
+ const dsoIds=new Set(Array.isArray(configuredIds)&&configuredIds.length?configuredIds.map(String):[...Array.from({length:47},(_,i)=>String(801+i)),...Object.values(teams).flat()]);
  const reports=new Map(),accounts=new Map();
  for(const [key,report] of Object.entries(legacy||{})){
   if(report?.date===selectedDate && dsoIds.has(String(report.userId||'')))reports.set(String(report.userId),report);
@@ -1092,7 +1092,10 @@ function selectedDateDsoTotals(legacy,ledger,selectedDate){
  }
  const moneyValue=value=>{const n=Number(String(value??0).replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/,/g,''));if(!Number.isFinite(n))throw Error('DSO B2B amount সঠিক নয়।');return Math.round(n*100);};
  let received=0,sent=0,cashIssued=0;for(const report of reports.values()){received+=moneyValue(report.emReturn);sent+=moneyValue(report.emReceived);cashIssued+=moneyValue(report.cashReceived);}
- const marketCash=Object.fromEntries(Object.entries(teams).map(([team,ids])=>[team,ids.reduce((sum,id)=>sum+moneyValue(reports.get(id)?.cashReturn??reports.get(id)?.cashDeposit),0)/100]));
+ // Every allowed DSO participates once, even if a new DSO has not yet been assigned a team.
+ const counted=new Set();
+ const marketCash=Object.fromEntries(Object.entries(teams).map(([team,ids])=>[team,ids.reduce((sum,id)=>{if(!dsoIds.has(id)||counted.has(id))return sum;counted.add(id);return sum+moneyValue(reports.get(id)?.cashReturn??reports.get(id)?.cashDeposit);},0)/100]));
+ marketCash.Unassigned=[...reports].filter(([id])=>!counted.has(id)).reduce((sum,[,report])=>sum+moneyValue(report.cashReturn??report.cashDeposit),0)/100;
 
  // Match Bank Details: use the canonical daily report's slips, or its legacy
  // bankDeposit fallback. Approval and request-only accounts are not a second source.
@@ -1338,7 +1341,7 @@ function balanceCalculator(){
    maOpening.value=inputMoney(previous?.closing?.maWallet||0);lifting.value=inputMoney(selectedDateLiftingTotal(withdrawalRows,selectedDate));maRefund.value=inputMoney(liveSources?refundTotal():(saved?.refund??refundTotal()));
    receive.value=inputMoney(totals.receive);send.value=inputMoney(totals.send);
    cashOpening.value=inputMoney(previous?.closing?.cashInHand);delete cashBankReceived.dataset.testManual;cashBankReceived.value=inputMoney(selectedDateBankCashReceived(withdrawalRows,selectedDate));delete cashIssue.dataset.testManual;cashIssue.value=inputMoney(totals.cashIssueDso);cashLifting.value=inputMoney(saved?.cashCalculation?.cashDepositLifting);
-   delete marketTeam.dataset.testManual;marketTeam.value=inputMoney(Math.round((totals.marketCash.Sadar+totals.marketCash.Saturia+totals.marketCash.Singair+totals.marketCash.Shivalaya)*100)/100);
+   delete marketTeam.dataset.testManual;marketTeam.value=inputMoney(Math.round((Object.values(totals.marketCash).reduce((sum,value)=>sum+value,0))*100)/100);
    Object.entries(bankDrafts).forEach(([b,x])=>{x.opening=Number(previous?.closing?.banks?.[b]||0);x.depositDso=countDsoDeposit(b);x.depositRefund=countRefundDeposit(b);x.deposit=countBank(b);x.net=Math.round((x.opening+x.deposit-Number(x.fundTransfer||0)-Number(x.chequeWithdrawal||0)-Number(x.bankCharge||0))*100)/100;});syncWithdrawalDrafts();restoreSavedCalculator(editExpected||{},liveSources);applyDsoTotals(totals);loaded=true;loading=false;choice.onchange();paint();watchWithdrawals(selectedDate,epoch);
    status.textContent=editExpected?'সেভ করা হিসাব লোড হয়েছে। সংশোধন করে Update Submit করুন।': '';
   }catch(e){if(epoch!==sourceEpoch)return;loading=false;status.textContent='ডাটা পাওয়া যায়নি: '+e.message;paint();}finally{clearTimeout(timer);if(epoch===sourceEpoch)refresh.disabled=false;}
