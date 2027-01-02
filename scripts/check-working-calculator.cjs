@@ -73,16 +73,21 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  stop();assert.equal(timers.size,0);console.log('Initial financial snapshot, realtime updates, reconnect verification, offline retention and cleanup checks passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
-(()=>{
+(async()=>{
  const source=fs.readFileSync(require('path').join(__dirname,'../assets/hisab360-user-management-v3.js'),'utf8');
- let registryCallback,reloads=0,reattached=0;
- const context={window:{},SUB_ADMIN_GROUPS:{adminSadar:new Set(['801']),adminSaturia:new Set(['802'])},portalDsoRegistry:{},currentUser:'adminSadar',realtimeListenerAttached:true,refreshPortalDsoTransferOptions(){},populateDsoDropdown(){},portalDsoIds:()=>['801','802','846'],isGroupAdmin:id=>id==='adminSadar',listenRealtimeData:()=>reattached++,refreshCurrentData:()=>{reloads++;return Promise.resolve();},document:{getElementById:()=>null},firebase:{app:()=>({database:()=>({ref:()=>({on:(event,fn)=>registryCallback=fn})})})}};
+ let registryCallback,reads=0,reloads=0,reattached=0,refreshes=0,filterRefreshes=0,off=0;
+ let registry={'848':{assignedAdmin:'adminSadar',enabled:true}};
+ const range={value:'847'},start={value:'801'},app={database:()=>({ref:path=>{assert.equal(path,'appConfig/dsoAssignments');return {on:(event,fn)=>registryCallback=fn,off:()=>off++};}})};
+ const context={window:{},SUB_ADMIN_GROUPS:{adminSadar:new Set(['801']),adminSaturia:new Set(['802'])},portalDsoRegistry:{},currentUser:'admin',portalFinancialApp:app,realtimeListenerAttached:true,refreshPortalDsoTransferOptions(){refreshes++;},populateDsoDropdown(){},populateAdminFilter(){},globalAllData:{},applyAdminFilters(){filterRefreshes++;},portalDsoIds:()=>[...new Set(['801','847',...Object.keys(context.portalDsoRegistry)])].sort((a,b)=>Number(a)-Number(b)),isGroupAdmin:id=>id==='adminSadar'||id==='adminSaturia',listenRealtimeData:()=>reattached++,refreshCurrentData:()=>{reloads++;return Promise.resolve();},readLoginREST:async(source,path)=>{assert.equal(source,app);assert.equal(path,'appConfig/dsoAssignments');reads++;return registry;},document:{getElementById:id=>id==='filterDsoEnd'?range:id==='filterDsoStart'?start:null},setTimeout,clearTimeout};
  vm.createContext(context);vm.runInContext(source,context);
- const assignments={'846':{assignedAdmin:'adminSadar',enabled:true}};
- registryCallback({val:()=>assignments});assert.equal(reloads,0,'Assignment sync must never navigate/reload');assert.equal(reattached,1);assert(context.SUB_ADMIN_GROUPS.adminSadar.has('846'));
- registryCallback({val:()=>assignments});assert.equal(reattached,1,'Unchanged registry must not restart listeners');
- console.log('Group assignment sync updates scoped data without reloading; unchanged registry does not restart listeners.');
-})();
+ await context.window.portalEnsureDsoRegistry();assert.equal(range.value,'848');assert(context.SUB_ADMIN_GROUPS.adminSadar.has('848'));assert.equal(filterRefreshes,1);assert.equal(refreshes,1);assert.equal(reloads,0);
+ registry={...registry,'850':{assignedAdmin:'adminSaturia',enabled:true}};registryCallback({val:()=>({})});await context.window.portalEnsureDsoRegistry();assert.equal(range.value,'850');assert(context.SUB_ADMIN_GROUPS.adminSaturia.has('850'));assert.equal(filterRefreshes,2);
+ range.value='848';registry={...registry,'851':{assignedAdmin:'adminSadar',enabled:true}};registryCallback();await context.window.portalEnsureDsoRegistry();assert.equal(range.value,'848','Custom range must remain narrowed');
+ const before=refreshes;registryCallback();await context.window.portalEnsureDsoRegistry();assert.equal(refreshes,before,'Unchanged registry must not redraw');assert.equal(reloads,0);
+ context.window.portalStopDsoRegistrySync();assert.equal(off,1);assert(!context.SUB_ADMIN_GROUPS.adminSadar.has('848'));context.currentUser='adminSadar';context.window.portalStartDsoRegistrySync();await context.window.portalEnsureDsoRegistry();assert.equal(reattached,1);assert(context.SUB_ADMIN_GROUPS.adminSadar.has('851'));assert(!context.SUB_ADMIN_GROUPS.adminSadar.has('850'));
+ const prev=reattached;registryCallback();await context.window.portalEnsureDsoRegistry();assert.equal(reattached,prev);assert(reads>=5);context.window.portalStopDsoRegistrySync();
+ console.log('Authenticated live DSO registry: new IDs, full range expansion, custom filter preservation, group scope, no reload, unchanged data, logout cleanup passed.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
 
 (()=>{
  const path=require('path');let count=0;
@@ -184,4 +189,11 @@ run().catch(e=>{console.error(e);process.exitCode=1;});
  const totals=c.selectedDateDsoTotals({}, {newDso:{date:r.date,userId:r.userId,report:r}},r.date);assert.equal(totals.count,1);assert.equal(totals.receive,100);assert.equal(totals.send,200);assert.equal(totals.cashIssueDso,300);assert.equal(totals.marketCash.Unassigned,400);assert.equal(totals.bankDeposits.reduce((n,x)=>n+x.amount,0),500);
  c.bridge={getAllowedDsoIds:()=>['847'],getDsoGroups:()=>({adminSadar:['847'],adminSaturia:['847']})};const assigned=c.selectedDateDsoTotals({r},{},r.date);assert.equal(Object.values(assigned.marketCash).reduce((n,x)=>n+x,0),400);assert.equal(assigned.marketCash.Unassigned,0);
  c.bridge={};assert.equal(c.selectedDateDsoTotals({r},{},r.date).count,1);c.bridge=original;console.log('DSO 847 included in 47-ID roster, filter, B2B, cash and bank totals; assigned/unassigned cash counted once.');
+})();
+
+(()=>{
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8'),ctx={portalDsoRegistry:{'848':{assignedAdmin:'adminSadar',enabled:true},'850':{assignedAdmin:'adminSaturia',enabled:true}},currentUser:'admin',SUB_ADMIN_GROUPS:{},getSelectedAdminGroup:()=>'',isGroupAdmin:()=>false,getSelectedDsoValues:()=>[],document:{getElementById:id=>({value:id==='filterDsoStart'?'801':'850'})}};vm.createContext(ctx);
+ for(const [a,b]of [['function portalDsoIds(){','function isKnownPortalDsoId('],['function getActiveDsoFilterSet()','function buildFilteredAdminData()']])vm.runInContext(app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a))),ctx);
+ assert.equal(ctx.portalDsoIds().length,49);assert.equal(ctx.getActiveDsoFilterSet().size,49);assert(!ctx.getActiveDsoFilterSet().has('849'));
+ const prev=c.bridge;c.bridge={getAllowedDsoIds:()=>ctx.portalDsoIds(),getDsoGroups:()=>({adminSadar:['848'],adminSaturia:['850']})};const r={date:'2027-01-02',userId:'850',emReturn:11,emReceived:22,cashReceived:33,cashReturn:44,slips:[{bankName:'City',amt:55}]};const result=c.selectedDateDsoTotals({r},{},r.date);assert.equal(result.receive,11);assert.equal(result.send,22);assert.equal(result.cashIssueDso,33);assert.equal(result.marketCash.Saturia,44);assert.equal(result.bankDeposits.reduce((s,x)=>s+x.amount,0),55);c.bridge=prev;console.log('Future DSO IDs dynamically enter filters and all financial totals; gaps are not counted.');
 })();
